@@ -14,6 +14,30 @@ import math, random
 
 BIG = 1e6
 
+# Default conceptual-design compliance margin policy (% inside binding regulatory/field limits).
+DEFAULT_MARGINS = dict(
+    vs0_pct=5.0,       # >= 5% below stall speed limit
+    mtom_pct=5.0,      # >= 5% below category MTOM cap
+    takeoff_pct=10.0,  # >= 10% inside take-off field length limit
+    landing_pct=10.0,  # >= 10% inside landing field length limit
+)
+
+_MARGIN_MATCHERS = (
+    ("Stall speed V_S0", "vs0_pct"),
+    ("MTOM within ", "mtom_pct"),
+    ("Take-off distance over 15 m", "takeoff_pct"),
+    ("Landing distance over 15 m", "landing_pct"),
+)
+
+
+def with_default_margins(obj, margins=None, enforce_endurance=False):
+    """Return a copy of ``obj`` with the compliance margin policy attached."""
+    out = dict(obj)
+    out["margins"] = dict(DEFAULT_MARGINS if margins is None else margins)
+    if enforce_endurance:
+        out["enforce_endurance"] = True
+    return out
+
 
 class ObjectiveError(ValueError):
     pass
@@ -50,6 +74,25 @@ def assess(results, obj):
                 v, lim = c.get("value"), c.get("limit")
                 rel = abs(v - lim) / max(abs(lim), 1e-9) if isinstance(v, (int, float)) and isinstance(lim, (int, float)) else 1.0
                 viol += 1.0 + min(rel, 10.0)
+        margins = obj.get("margins") or {}
+        if margins:
+            for c in results["checks"]:
+                v, lim = c.get("value"), c.get("limit")
+                if not isinstance(v, (int, float)) or not isinstance(lim, (int, float)) or lim <= 0:
+                    continue
+                for prefix, mkey in _MARGIN_MATCHERS:
+                    pct = margins.get(mkey, 0.0)
+                    if pct and pct > 0 and c["name"].startswith(prefix):
+                        eff_lim = lim * (1.0 - pct / 100.0)
+                        if v > eff_lim + 1e-9:
+                            violated.append(f"{c['name']} ({pct:g}% margin: {v:.2f} > {eff_lim:.2f})")
+                            viol += 0.5 + min((v - eff_lim) / max(abs(eff_lim), 1e-9), 10.0)
+        if obj.get("enforce_endurance"):
+            target_h = obj.get("target_endurance_h")
+            actual_h = results.get("mission", {}).get("endurance_vmp_h")
+            if target_h and target_h > 0 and (actual_h is None or actual_h < target_h * 0.999):
+                violated.append(f"Endurance at V_mp ({actual_h or 0:.2f} h < {target_h:.2f} h)")
+                viol += 1.0 + (10.0 if actual_h is None else min((target_h - actual_h) / target_h, 10.0))
     for c in obj.get("constraints", []):
         v = pick(results, c["metric"])
         for kind, sign in (("max", 1.0), ("min", -1.0)):

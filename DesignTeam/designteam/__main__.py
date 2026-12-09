@@ -75,6 +75,9 @@ def main(argv=None):
         if name == "project":
             g.add_argument("--preset", required=True, choices=sorted(kernel.PRESETS))
             g.add_argument("--metric", default="summary.mtom_kg"), g.add_argument("--sense", default="min", choices=["min", "max"])
+            g.add_argument("--no-margins", action="store_true", help="disable default 5% stall/MTOM and 10% field margin policy")
+            g.add_argument("--concepts", default="default", choices=["default", "matrix"],
+                           help="concept set: default (retractable vs fixed) or matrix (4 orthogonal topologies)")
         g.add_argument("--model", default=None), g.add_argument("--effort", default="high")
         g.add_argument("--max-turns", type=int, default=40)
     a = ap.parse_args(argv)
@@ -120,8 +123,10 @@ def main(argv=None):
             pdir = os.path.join(out_root, "projects", a.name)
             os.makedirs(pdir, exist_ok=True)
             obj = dict(metric=a.metric, sense=a.sense, kernel_checks=True, constraints=[])
+            margins = None if a.no_margins else process.DEFAULT_MARGINS
+            concepts = process.generate_concept_matrix() if a.concepts == "matrix" else process.DEFAULT_CONCEPTS
             p = process.run_project(os.path.join(a.data_dir, "projects", a.name), a.name, kernel.preset(a.preset), obj,
-                                    max_loops=a.max_loops, **agent_kw)
+                                    concepts=concepts, max_loops=a.max_loops, margins=margins, **agent_kw)
             with open(os.path.join(pdir, "report.json"), "w") as f:
                 json.dump(p, f, indent=1)
             with open(os.path.join(pdir, "report.md"), "w") as f:

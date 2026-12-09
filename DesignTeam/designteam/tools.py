@@ -9,13 +9,14 @@ optimise, derive_state, propose_ledger_change. Change requests and findings are 
 in tickets.py.
 """
 from __future__ import annotations
-import copy, json, os, time
+import copy, json, os, threading, time
 
 from . import kernel
 from . import optimise as _opt
 from .fieldmap import HOME, WEIGHTS_SELECTION, locate, to_eacsize
 from .ledger import KERNEL_STATUSES, Ledger, LedgerError, ROLES
 from .log import ToolLog
+from .physics_bridge import PhysicsBridge
 from .state import StateError, StateStore, derive
 
 _ALL = set(ROLES) | {"human"}
@@ -24,14 +25,46 @@ PERMISSIONS = {
     "constraint_diagram": {"flight_mechanics", "integrator", "checker", "human"},
     "polar": {"aerodynamics", "integrator", "checker", "human"},
     "mission": {"requirements_operations", "propulsion_energy", "integrator", "checker", "human"},
+    "operating_cost": {"requirements_operations", "integrator", "checker", "human"},
     "weights": {"structures_weights", "certification", "flight_mechanics", "integrator", "checker", "human"},
+    "cg": {"flight_mechanics", "structures_weights", "certification", "integrator", "checker", "human"},
+    "cert_envelope": {"certification", "structures_weights", "flight_mechanics", "integrator", "checker", "human"},
+    "analogs": {"structures_weights", "integrator", "checker", "researcher", "human"},
     "stability": {"flight_mechanics", "certification", "integrator", "checker", "human"},
+    "airfoil_polar": {"aerodynamics", "integrator", "checker", "human"},
+    "wing_aero_3d": {"aerodynamics", "structures_weights", "integrator", "checker", "human"},
+    "stability_avl": {"flight_mechanics", "certification", "integrator", "checker", "human"},
+    "propeller_map": {"propulsion_energy", "flight_mechanics", "integrator", "checker", "human"},
+    "wb_trim_envelope": {"flight_mechanics", "structures_weights", "certification", "integrator", "checker", "human"},
+    "hot_and_high": {"flight_mechanics", "requirements_operations", "certification", "propulsion_energy", "integrator", "checker", "human"},
+    "battery_electrothermal": {"propulsion_energy", "certification", "integrator", "checker", "human"},
+    "powertrain_thermal": {"propulsion_energy", "aerodynamics", "certification", "integrator", "checker", "human"},
+    "propeller_acoustics": {"propulsion_energy", "certification", "requirements_operations", "integrator", "checker", "human"},
+    "high_lift_sizing": {"aerodynamics", "flight_mechanics", "integrator", "checker", "human"},
+    "wing_box_sizing": {"structures_weights", "aerodynamics", "certification", "integrator", "checker", "human"},
+    "ess_packaging": {"structures_weights", "propulsion_energy", "certification", "integrator", "checker", "human"},
+    "fleet_ops_doc": {"requirements_operations", "propulsion_energy", "integrator", "checker", "human"},
+    "compliance_matrix": {"certification", "integrator", "checker", "human"},
+    "mfk_surrogate": {"integrator", "checker", "human"},
+    "coupled_p90_optimise": {"integrator", "structures_weights", "requirements_operations", "checker", "human"},
+    "dep_slipstream": {"aerodynamics", "propulsion_energy", "flight_mechanics", "integrator", "checker", "human"},
+    "aeroelastic_coupled": {"structures_weights", "aerodynamics", "integrator", "checker", "human"},
+    "flight_sim_6dof": {"flight_mechanics", "certification", "integrator", "checker", "human"},
+    "discrepancy_audit": {"checker", "integrator", "human"},
+    "corner_stress_audit": {"checker", "certification", "integrator", "human"},
+    "correlated_priors": {"researcher", "propulsion_energy", "integrator", "checker", "human"},
+    "fleet_analog_query": {"researcher", "structures_weights", "integrator", "checker", "human"},
     "derive_state": {"integrator", "human"},
+    "set_budgets": {"integrator", "human"},
     "optimise": {"integrator", "human"},
     "propose_ledger_change": _ALL,
 }
 RATE_OUTPUTS = ("mtom_kg", "oew_excl_battery_kg", "battery_kg", "battery_kwh", "range_cruise_km",
                 "range_cruise_eol_km", "endurance_vmp_h", "vs0_kcas", "takeoff_15m_m", "roc_sl_cont_ms", "ld_max")
+
+
+_HS1_GUARD = threading.Lock()
+_HS1_LOCKS = {}
 
 
 class ToolError(RuntimeError):
@@ -45,6 +78,7 @@ class ToolAPI:
         self.data_dir = os.path.abspath(data_dir)
         self.role, self.agent = role, agent or role
         self.states, self.ledger, self.log = StateStore(self.data_dir), Ledger(self.data_dir), ToolLog(self.data_dir)
+        self.physics = PhysicsBridge()
         self.use_cache = use_cache and not kernel.is_dirty()   # uncommitted kernel code: never reuse outputs
 
     # --- plumbing -------------------------------------------------------------------------------------
@@ -149,21 +183,61 @@ class ToolAPI:
     def _slice(self, tool, state_id, pick):
         return self._call(tool, state_id, {}, lambda: pick(self._results(self._inputs(state_id)[0])))
 
+    @staticmethod
+    def _sample_curve(xs, ys, n=6):
+        if not xs or not ys or len(xs) != len(ys):
+            return []
+        idxs = sorted({round(i * (len(xs) - 1) / max(n - 1, 1)) for i in range(min(n, len(xs)))})
+        return [dict(x=xs[i], y=ys[i]) for i in idxs]
+
     def constraint_diagram(self, state_id):
-        return self._slice("constraint_diagram", state_id, lambda r: dict(
-            chart=r["charts"]["constraint"], ws_limits_kgm2=r["design"]["ws_limits_kgm2"],
-            pw_required_wkg=r["design"]["pw_required_wkg"], wing_loading_driver=r["design"]["wing_loading_driver"],
-            power_driver=r["design"]["power_driver"]))
+        def pick(r):
+            cd = r["charts"]["constraint"]
+            curves = {k: self._sample_curve(cd.get("ws_kgm2", []), v, 5)
+                      for k, v in (cd.get("curves_wkg") or {}).items() if isinstance(v, list)}
+            return dict(
+                chart=cd, ws_limits_kgm2=r["design"]["ws_limits_kgm2"],
+                pw_required_wkg=r["design"]["pw_required_wkg"], wing_loading_driver=r["design"]["wing_loading_driver"],
+                power_driver=r["design"]["power_driver"],
+                constraint_summary=dict(design_point=cd.get("design"), sample_curves_wkg_vs_ws=curves))
+        return self._slice("constraint_diagram", state_id, pick)
 
     def polar(self, state_id):
-        return self._slice("polar", state_id, lambda r: dict(
-            cd0=r["summary"]["cd0"], oswald_e=r["summary"]["oswald_e"], ld_max=r["summary"]["ld_max"],
-            cd0_source=r["design"]["cd0_source"], cd0_parts=r["design"]["cd0_parts"],
-            range_speed=r["charts"]["range_speed"]))
+        def pick(r):
+            rs = r["charts"]["range_speed"]
+            vs, r_bol, r_eol, pb = rs.get("v_kmh", []), rs.get("range_bol_km", []), rs.get("range_eol_km", []), rs.get("p_batt_kw", [])
+            idxs = sorted({round(i * (len(vs) - 1) / 5) for i in range(min(6, len(vs)))}) if vs else []
+            rs_sum = [dict(v_kmh=vs[i], range_bol_km=r_bol[i], range_eol_km=r_eol[i], p_batt_kw=pb[i]) for i in idxs]
+            return dict(
+                cd0=r["summary"]["cd0"], oswald_e=r["summary"]["oswald_e"], ld_max=r["summary"]["ld_max"],
+                cd0_source=r["design"]["cd0_source"], cd0_parts=r["design"]["cd0_parts"],
+                range_speed=rs, range_speed_summary=rs_sum)
+        return self._slice("polar", state_id, pick)
 
     def mission(self, state_id):
-        return self._slice("mission", state_id, lambda r: dict(
-            mission=r["mission"], payload_range=r["charts"]["payload_range"], closure=r["closure"]))
+        def pick(r):
+            pr = r["charts"]["payload_range"]
+            fp = pr.get("fixed_pack", [])
+            sw = pr.get("pack_swap_at_mtom", [])
+            pr_sum = dict(
+                design_payload_kg=pr.get("design_payload_kg"),
+                fixed_pack_endpoints=[fp[0], fp[len(fp) // 2], fp[-1]] if len(fp) >= 3 else fp,
+                pack_swap_endpoints=[sw[0], sw[len(sw) // 2], sw[-1]] if len(sw) >= 3 else sw,
+            )
+            return dict(mission=r["mission"], payload_range=pr, payload_range_summary=pr_sum, closure=r["closure"])
+        return self._slice("mission", state_id, pick)
+
+    def operating_cost(self, state_id, annual_hours=600.0, sortie_h=1.0, modular_packs=1):
+        """Direct operating cost (USD/h, INR/h, USD/km, USD/seat-km, pack life, turnaround)."""
+        from eacsize.cost import estimate_cost
+        args = dict(annual_hours=annual_hours, sortie_h=sortie_h, modular_packs=modular_packs)
+
+        def run():
+            d, _ = self._inputs(state_id)
+            res = self._results(d)
+            return estimate_cost(res, d["inputs"], d["assumptions"], annual_hours=annual_hours,
+                                 sortie_h=sortie_h, modular_packs=modular_packs)
+        return self._call("operating_cost", state_id, args, run)
 
     def stability(self, state_id):
         """First-order longitudinal static stability from the sized geometry: tail volume coefficients, the
@@ -195,14 +269,180 @@ class ToolAPI:
                                "fuselage shift and tail efficiency from the ledger (placeholders until researched)")
         return self._call("stability", state_id, {}, run)
 
-    def weights(self, state_id, coupling="partial", close=True, mc=False, n=2000, seed=0):
-        """Component weights (P10/P50/P90), CG, rule checks and MTOW closure from the WeightEstimation pipeline,
-        using the state's structural selection (architecture.weights_selection; none = the default overlay)."""
-        hs1_dir = os.path.join(self.data_dir, "hs1")
-        calibration = kernel.HS1Bridge(os.path.join(hs1_dir, "none.json"), hs1_dir).calibration()
-        args = dict(coupling=coupling, close=close, mc=mc, n=n, calibration=calibration["name"])
+    # --- Wave 1 first-principles physics & surrogate tools (DesignTeam/.venv_physics) -----------------
+    def _physics_payload(self, state_id, extra=None):
+        state = self.states.get(state_id)
+        d, _ = self._inputs(state_id)
+        res = self._results(d)
+        ids = ("tail_aspect_ratio", "tail_efficiency", "fuselage_np_shift", "static_margin_min")
+        refs = {i: state["assumptions"].get(f"stability.{i}", self.ledger.current_default(f"stability.{i}")) for i in ids}
+        vals, _ = self.ledger.resolve({f"stability.{i}": v for i, v in refs.items()})
+        payload = dict(
+            geometry=res["design"]["geometry"],
+            summary=res["summary"],
+            performance=res["performance"],
+            design=res["design"],
+            mass_kg=res["mass_kg"],
+            mission_results=res["mission"],
+            mission=d["mission"],
+            requirements=d["requirements"],
+            assumptions=d["assumptions"],
+            category=d["inputs"].get("category", "MOSAIC-LSA"),
+            seats=d["inputs"].get("seats", 2),
+            target_range_km=d["inputs"].get("target_range_km", 250.0),
+            tail_ar_h=vals["stability.tail_aspect_ratio"],
+            fuselage_np_shift=vals["stability.fuselage_np_shift"],
+            static_margin_min=vals["stability.static_margin_min"],
+            eac_input=d,
+        )
+        if extra:
+            payload.update(extra)
+        return payload
+
+    def _physics_call(self, tool, state_id, args, extra=None):
+        versions = self.physics.versions() if self.physics.available() else {}
+        log_args = dict(args, solver_versions=versions)
 
         def run():
+            payload = self._physics_payload(state_id, extra=extra() if callable(extra) else extra)
+            return self.physics.run(tool, payload)
+        return self._call(tool, state_id, log_args, run)
+
+    def airfoil_polar(self, state_id, airfoil=None):
+        """NeuralFoil 2D viscous polar (clean vs bug-contaminated) at cruise & stall Re for the wing t/c."""
+        extra = dict(airfoil=airfoil) if airfoil else None
+        return self._physics_call("airfoil_polar", state_id, dict(airfoil=airfoil), extra=extra)
+
+    def wing_aero_3d(self, state_id, airfoil=None, washout_deg=-2.0):
+        """AeroSandbox 3D VLM + NeuralFoil spanwise critical-section stall, Oswald e(lambda, AR), tip-stall risk."""
+        extra = dict(airfoil=airfoil, washout_deg=washout_deg)
+        return self._physics_call("wing_aero_3d", state_id, extra, extra=extra)
+
+    def stability_avl(self, state_id, cg_frac_mac=0.30, airfoil=None):
+        """3D aircraft VLM 6-DOF static & dynamic stability derivatives, neutral point, control powers, roll helix."""
+        extra = dict(cg_frac_mac=cg_frac_mac, airfoil=airfoil)
+        return self._physics_call("stability_avl", state_id, extra, extra=extra)
+
+    def propeller_map(self, state_id, blades=3):
+        """First-principles BEMT propeller analysis (NeuralFoil Clark-Y blade): static thrust, climb/cruise eta_p, M_tip."""
+        extra = dict(blades=blades)
+        return self._physics_call("propeller_map", state_id, extra, extra=extra)
+
+    def wb_trim_envelope(self, state_id, cg_frac_mac=0.30, use_hs1_cg=True):
+        """Forward flare-trim & aft static-margin CG envelope combining 3D VLM control power with hs1_weights CG."""
+        def extra():
+            cg_cases = {}
+            if use_hs1_cg:
+                try:
+                    out = self._run_hs1(state_id, coupling="partial", close=False, mc=False, n=500, seed=0)
+                    cg_cases = (out["report"].get("cg") or {}).get("cases") or {}
+                except Exception:
+                    cg_cases = {}
+            return dict(cg_frac_mac=cg_frac_mac, cg_cases=cg_cases)
+        return self._physics_call("wb_trim_envelope", state_id, dict(cg_frac_mac=cg_frac_mac, use_hs1_cg=use_hs1_cg),
+                                  extra=extra)
+
+    def hot_and_high(self, state_id, elevation_m=1500.0, isa_delta_c=20.0, mu_brake_wet=0.18, blades=3):
+        """Hot-and-high density-altitude & wet-runway takeoff, climb, and landing performance using BEMT thrust."""
+        extra = dict(elevation_m=elevation_m, isa_delta_c=isa_delta_c, mu_brake_wet=mu_brake_wet, blades=blades)
+        return self._physics_call("hot_and_high", state_id, extra, extra=extra)
+
+    # --- Wave 2 electric-aircraft core physics tools (DesignTeam/.venv_physics) -----------------------
+    def battery_electrothermal(self, state_id, at_eol=True, ambient_c=30.0):
+        """PyBaMM SPMe lumped-thermal sortie + low-SOC balked-landing go-around voltage sag & cell heating."""
+        extra = dict(at_eol=at_eol, ambient_c=ambient_c)
+        return self._physics_call("battery_electrothermal", state_id, extra, extra=extra)
+
+    def powertrain_thermal(self, state_id, isa_delta_c=20.0, elevation_m=0.0):
+        """CoolProp + 4-node transient stator/magnet/SiC-inverter/coolant hot-day climb thermal verification."""
+        extra = dict(isa_delta_c=isa_delta_c, elevation_m=elevation_m)
+        return self._physics_call("powertrain_thermal", state_id, extra, extra=extra)
+
+    def propeller_acoustics(self, state_id, blades=3):
+        """Gutin rotational + BPM broadband 300 m flyover noise (dBA) vs ICAO Annex 16 Chapter 10 limit."""
+        extra = dict(blades=blades)
+        return self._physics_call("propeller_acoustics", state_id, extra, extra=extra)
+
+    def high_lift_sizing(self, state_id, flap_type="single_slotted", flap_chord_frac=0.25, flapped_span_frac=0.58):
+        """NeuralFoil-anchored 2D->3D flap CL_max/CD0/Cm0 + Kuchemann-Weber cruise cooling drag."""
+        extra = dict(flap_type=flap_type, flap_chord_frac=flap_chord_frac, flapped_span_frac=flapped_span_frac)
+        return self._physics_call("high_lift_sizing", state_id, extra, extra=extra)
+
+    def wing_box_sizing(self, state_id, material="composite_carbon"):
+        """First-principles 20-station composite/metal wing-box V-n/gust sizing, tip deflection & flutter V_F."""
+        extra = dict(material=material)
+        return self._physics_call("wing_box_sizing", state_id, extra, extra=extra)
+
+    def ess_packaging(self, state_id):
+        """3D fuselage bay volumetric fit + 18 g forward crash retention & DO-311A containment mass sizer."""
+        return self._physics_call("ess_packaging", state_id, {})
+
+    def fleet_ops_doc(self, state_id, cooldown_min=10.0):
+        """Multi-mission EoL dispatchability + 12 h discrete turnaround (1C/2C/quick-swap) & battery-life DOC."""
+        extra = dict(cooldown_min=cooldown_min)
+        return self._physics_call("fleet_ops_doc", state_id, extra, extra=extra)
+
+    def compliance_matrix(self, state_id, use_hs1_cg=True):
+        """Executable clause-by-clause cert rulebook (UL600/VLA/MOSAIC/FAR23/SC E-19) across Wave 1+2 physics."""
+        def extra():
+            cg_cases = {}
+            if use_hs1_cg:
+                try:
+                    out = self._run_hs1(state_id, coupling="partial", close=False, mc=False, n=500, seed=0)
+                    cg_cases = (out["report"].get("cg") or {}).get("cases") or {}
+                except Exception:
+                    cg_cases = {}
+            return dict(cg_cases=cg_cases)
+        return self._physics_call("compliance_matrix", state_id, dict(use_hs1_cg=use_hs1_cg), extra=extra)
+
+    # --- Wave 3 multi-fidelity surrogate, UQ, DEP, coupled aeroelastic, 6-DOF JSBSim, QA & Research ---
+    def mfk_surrogate(self, state_id):
+        """SMT Multi-Fidelity Kriging fusing eacsize LF + Wave 1/2 physics HF + SLSQP optimum."""
+        return self._physics_call("mfk_surrogate", state_id, {})
+
+    def coupled_p90_optimise(self, state_id):
+        """SALib global Sobol sensitivity + P10/P50/P90 reliability + SLSQP P90-safe optimisation."""
+        return self._physics_call("coupled_p90_optimise", state_id, {})
+
+    def dep_slipstream(self, state_id, n_props=6, blown_span_frac=0.65):
+        """Actuator-disk + VLM blown-wing DEP lift augmentation, OEI V_MC, and cruise drag/mass trade."""
+        extra = dict(n_props=n_props, blown_span_frac=blown_span_frac)
+        return self._physics_call("dep_slipstream", state_id, extra, extra=extra)
+
+    def aeroelastic_coupled(self, state_id, material="composite_carbon"):
+        """Coupled static aeroelastic VLM <-> 20-station composite beam twist, aileron reversal V_R & flutter."""
+        extra = dict(material=material)
+        return self._physics_call("aeroelastic_coupled", state_id, extra, extra=extra)
+
+    def flight_sim_6dof(self, state_id):
+        """JSBSim 6-DOF time-domain takeoff (15 m) & landing (15 m) verification with VLM aero + BEMT thrust."""
+        return self._physics_call("flight_sim_6dof", state_id, {})
+
+    def discrepancy_audit(self, state_id):
+        """MultiFidelityDiscrepancyAuditor: structured delta ledger of eacsize vs Wave 1+2 first-principles."""
+        return self._physics_call("discrepancy_audit", state_id, {})
+
+    def corner_stress_audit(self, state_id):
+        """CornerStressAndLedgerAudit: simultaneous adverse-corner snowball test + cross-ledger contradictions."""
+        return self._physics_call("corner_stress_audit", state_id, {})
+
+    def correlated_priors(self, state_id, cell_wh_kg=None, c_rate_max=None, cycle_life_80pct=None, c2p_frac=None):
+        """OpenTURNS Gaussian-copula correlated battery/powertrain priors & joint plausibility check."""
+        extra = {k: v for k, v in dict(cell_wh_kg=cell_wh_kg, c_rate_max=c_rate_max,
+                                       cycle_life_80pct=cycle_life_80pct, c2p_frac=c2p_frac).items() if v is not None}
+        return self._physics_call("correlated_priors", state_id, extra, extra=extra or None)
+
+    def fleet_analog_query(self, state_id, query_seats=None, query_mtom_kg=None, powertrain=None, top_k=6):
+        """Structured nearest-neighbor search over fleet_clusters.csv & electric_aircraft.json."""
+        extra = {k: v for k, v in dict(query_seats=query_seats, query_mtom_kg=query_mtom_kg,
+                                       powertrain=powertrain, top_k=top_k).items() if v is not None}
+        return self._physics_call("fleet_analog_query", state_id, extra, extra=extra)
+
+    def _run_hs1(self, state_id, coupling="partial", close=True, mc=False, n=2000, seed=0):
+        with _HS1_GUARD:
+            lock = _HS1_LOCKS.setdefault((self.data_dir, state_id, coupling), threading.Lock())
+        with lock:
+            hs1_dir = os.path.join(self.data_dir, "hs1")
             state = self.states.get(state_id)
             d, _ = self._inputs(state_id)
             results = kernel.run_from_dict(copy.deepcopy(d))["results"]
@@ -217,8 +457,51 @@ class ToolAPI:
                 bridge.save_structure(state_id, selection)
             else:
                 bridge.delete_structure(state_id)
+            cached = bridge.get(state_id, coupling)
+            if cached is not None and cached.get("options", {}).get("mc") == mc and cached.get("options", {}).get("close") == close:
+                return cached
             return bridge.run(state_id, close=close, mc=mc, n=n, seed=seed, coupling=coupling)
-        return self._call("weights", state_id, args, run, seed=seed)
+
+    def weights(self, state_id, coupling="partial", close=True, mc=False, n=2000, seed=0):
+        """Component weights (P10/P50/P90), CG, rule checks and MTOW closure from the WeightEstimation pipeline,
+        using the state's structural selection (architecture.weights_selection; none = the default overlay)."""
+        hs1_dir = os.path.join(self.data_dir, "hs1")
+        calibration = kernel.HS1Bridge(os.path.join(hs1_dir, "none.json"), hs1_dir).calibration()
+        args = dict(coupling=coupling, close=close, mc=mc, n=n, calibration=calibration["name"])
+        return self._call("weights", state_id, args,
+                          lambda: self._run_hs1(state_id, coupling=coupling, close=close, mc=mc, n=n, seed=seed),
+                          seed=seed)
+
+    def cg(self, state_id, seed=0):
+        """Multi-case CG envelope (%MAC, x/z stations, empty, 2-pax, light pilot, bay-removed) from hs1_weights."""
+        def run():
+            out = self._run_hs1(state_id, coupling="partial", close=False, mc=False, n=500, seed=seed)
+            rep = out["report"]
+            return dict(cg=rep.get("cg"), mtow_p50_kg=(rep.get("mtow") or {}).get("p50"),
+                        empty_weight_p50_kg=(rep.get("empty_weight") or {}).get("p50"),
+                        structure_source=out.get("structure_config", {}).get("source"))
+        return self._call("cg", state_id, {}, run, seed=seed)
+
+    def cert_envelope(self, state_id, seed=0):
+        """Dual-basis ASTM F2245 / FAR 23 load envelope, power-idle stall areas, rules C1-C9 and unverified criteria."""
+        def run():
+            out = self._run_hs1(state_id, coupling="partial", close=False, mc=False, n=500, seed=seed)
+            rep = out["report"]
+            return dict(envelope=rep.get("envelope"), stall_area_min_m2=rep.get("stall_area_min_m2"),
+                        rule_flags=rep.get("rule_flags"), unverified_criteria=rep.get("unverified_criteria"),
+                        cert_group_sensitivity=rep.get("cert_group_sensitivity"))
+        return self._call("cert_envelope", state_id, {}, run, seed=seed)
+
+    def analogs(self, state_id, seed=0):
+        """Fleet analogs, component comparison vs eacsize, and Sobol variance sensitivities from hs1_weights."""
+        def run():
+            out = self._run_hs1(state_id, coupling="partial", close=True, mc=False, n=500, seed=seed)
+            rep = out["report"]
+            return dict(comparison=out.get("comparison"), empty_weight=rep.get("empty_weight"),
+                        mtow=rep.get("mtow"), closure_point=out.get("closure_point"),
+                        sobol=rep.get("sobol"), analogs=rep.get("analogs"),
+                        calibration=rep.get("calibration"), rule_flags=rep.get("rule_flags"))
+        return self._call("analogs", state_id, {}, run, seed=seed)
 
     # --- state and ledger tools -----------------------------------------------------------------------
     def optimise(self, state_id, variables, objective=None, max_evals=300, n_starts=3, seed=0, store=True):
@@ -254,24 +537,31 @@ class ToolAPI:
         return self._call("optimise", state_id, args, run, seed=seed)
 
     def derive_state(self, state_id, note="", requirements=None, architecture=None, variables=None,
-                     assumptions=None, next_loop=False, bounds=None):
+                     assumptions=None, next_loop=False, bounds=None, budgets=None):
         """Store a child of a state with some values changed; returns the new state id. ``assumptions`` maps a
         ledger entry id to a version number."""
         args = dict(note=note, requirements=requirements or {}, architecture=architecture or {},
                     variables=variables or {}, assumptions=assumptions or {}, next_loop=next_loop,
-                    bounds={k: list(v) for k, v in (bounds or {}).items()})
+                    bounds={k: list(v) for k, v in (bounds or {}).items()}, budgets=budgets)
 
         def run():
             for eid, ver in (assumptions or {}).items():
                 self.ledger.version(eid, ver)
             child = derive(self.states.get(state_id), state_id, self.agent, note, requirements, architecture,
-                           variables, assumptions, next_loop, bounds=bounds)
+                           variables, assumptions, next_loop, bounds=bounds, budgets=budgets)
             for name, v in child["variables"].items():
                 lo, hi = v["lo"], v["hi"]
                 if (lo is not None and v["value"] < lo) or (hi is not None and v["value"] > hi):
                     raise StateError(f"variable {name} = {v['value']} is outside its bounds [{lo}, {hi}]")
             return dict(state_id=self.states.put(child))
         return self._call("derive_state", state_id, args, run)
+
+    def set_budgets(self, state_id, budgets, note="cascade budgets"):
+        """Set per-owner budget targets on a child state and return its id."""
+        def run():
+            child = derive(self.states.get(state_id), state_id, self.agent, note, budgets=budgets)
+            return dict(state_id=self.states.put(child), budgets=budgets)
+        return self._call("set_budgets", state_id, dict(budgets=budgets, note=note), run)
 
     def propose_ledger_change(self, entry_id, value, evidence, note="", distribution=None):
         """Propose a new value for a ledger entry. It becomes usable by the kernel only after a human review

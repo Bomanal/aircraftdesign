@@ -23,6 +23,51 @@ INPUT_HOME = {
 ASSUMPTION_VARIABLES = ("aspect_ratio", "taper", "t_c")      # eacsize assumptions that are design variables
 WEIGHTS_SELECTION = "weights_selection"                      # architecture key: structural config for the weights
 
+# Domain ownership for change-request enforcement (integrator and human may touch any field).
+VARIABLE_OWNERS = {
+    "aspect_ratio": {"aerodynamics", "structures_weights"},
+    "taper": {"aerodynamics", "structures_weights"},
+    "t_c": {"aerodynamics", "structures_weights"},
+    "wing_loading_kgm2": {"aerodynamics", "flight_mechanics"},
+    "wing_area_m2": {"aerodynamics", "flight_mechanics", "structures_weights"},
+    "span_m": {"aerodynamics", "structures_weights", "flight_mechanics"},
+    "installed_power_kw": {"propulsion_energy", "flight_mechanics"},
+    "oew_override_kg": {"structures_weights"},
+    "mtom_kg": {"structures_weights"},
+}
+ARCH_OWNERS = {
+    "gear": {"aerodynamics", "structures_weights"},
+    "mode": set(),
+    "geometry_mode": {"flight_mechanics", "aerodynamics"},
+    WEIGHTS_SELECTION: {"structures_weights", "propulsion_energy"},
+}
+
+
+def check_ownership(role, changes, ledger):
+    """Return a list of ownership violations for ``role`` proposing ``changes``."""
+    if role in ("integrator", "human"):
+        return []
+    bad = []
+    for sec in ("variables", "bounds"):
+        for k in (changes.get(sec) or {}):
+            owners = VARIABLE_OWNERS.get(k, set())
+            if role not in owners:
+                who = ", ".join(sorted(owners)) or "integrator"
+                bad.append(f"{sec}.{k} is owned by [{who}], not {role}; raise a finding instead")
+    for k in (changes.get("architecture") or {}):
+        owners = ARCH_OWNERS.get(k, set())
+        if role not in owners:
+            who = ", ".join(sorted(owners)) or "integrator"
+            bad.append(f"architecture.{k} is owned by [{who}], not {role}; raise a finding instead")
+    for eid in (changes.get("assumptions") or {}):
+        try:
+            owner = ledger.entry(eid)["owner"]
+        except KeyError:
+            continue
+        if owner != role:
+            bad.append(f"assumptions.{eid} is owned by [{owner}], not {role}; raise a finding or research ticket instead")
+    return bad
+
 
 def _build():
     home, ledger = {}, []                                    # (section, field) -> state section
@@ -109,10 +154,14 @@ def to_eacsize(state, ledger, allow_proposed=False):
 def locate(path):
     """``section.name`` of a state value -> (eacsize section, field, kind) where kind is the state section."""
     sec, _, name = path.partition(".")
-    if sec == "assumptions":                                 # ledger id, e.g. assumptions.assumptions.pack_wh_kg
+    if sec == "assumptions":                                 # ledger id, e.g. assumptions.assumptions.pack_wh_kg or assumptions.pack_wh_kg
         esec, _, ename = name.partition(".")
         if HOME.get((esec, ename)) == "assumptions":
             return esec, ename, "assumptions"
+        if HOME.get(("assumptions", name)) == "assumptions":
+            return "assumptions", name, "assumptions"
+    elif HOME.get((sec, name)) == "assumptions":             # direct ledger id like mission.reserve_min
+        return sec, name, "assumptions"
     else:
         for (esec, ename), where in HOME.items():
             if where == sec and ename == name:

@@ -9,7 +9,9 @@ the certification agent stops a CR, or stops a baseline passing a gate, until a 
 from __future__ import annotations
 import datetime, json, os, tempfile, threading
 
+from .fieldmap import check_ownership
 from .optimise import assess
+from .state import canonical
 from .tools import ToolAPI
 
 _LOCK = threading.Lock()
@@ -90,7 +92,8 @@ class Reviews:
         raise ReviewError(f"no finding {finding_id}")
 
     # --- change requests ---------------------------------------------------------------------------------------
-    def raise_cr(self, base_state_id, proposer, kind, changes, rationale, profile_version=""):
+    def raise_cr(self, base_state_id, proposer, kind, changes, rationale, profile_version="",
+                 enforce_ownership=False):
         """Store a CR with its kernel-computed effect. ``changes`` may hold variables {name: value},
         bounds {name: [lo, hi]}, architecture {name: choice} and assumptions {ledger id: version}."""
         if kind not in KINDS:
@@ -100,10 +103,18 @@ class Reviews:
         changes = {k: v for k, v in (changes or {}).items() if v}
         if not changes or set(changes) - {"variables", "bounds", "architecture", "assumptions"}:
             raise ReviewError("changes must hold at least one of: variables, bounds, architecture, assumptions")
+        for k, b in (changes.get("bounds") or {}).items():
+            if not isinstance(b, (list, tuple)) or len(b) != 2 or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in b) or not b[0] < b[1]:
+                raise ReviewError(f"bounds.{k}: give [lo, hi] with numeric lo < hi")
         for eid, ver in (changes.get("assumptions") or {}).items():
             if isinstance(ver, bool) or not isinstance(ver, int):
                 raise ReviewError(f"assumptions.{eid}: give a reviewed ledger version number, not a value. To change "
                                   f"the value itself, open a research ticket.")
+        if enforce_ownership:
+            ledger = ToolAPI(self.data_dir, role="human").ledger
+            bad = check_ownership(proposer, changes, ledger)
+            if bad:
+                raise ReviewError("; ".join(bad))
         effect = compute_effect(self.data_dir, base_state_id, changes)
         with _LOCK:
             d = self._load()
@@ -114,6 +125,16 @@ class Reviews:
             d["change_requests"].append(cr)
             self._save(d)
         return cr
+
+
+def deduplicate_crs(crs):
+    """Group identical open CRs (same kind + canonical changes) into clusters so the checker can review
+    distinct proposals without wasting turns on duplicates. Returns list of (primary_cr, duplicate_ids)."""
+    groups = {}
+    for c in crs:
+        key = (c["kind"], canonical(c["changes"]))
+        groups.setdefault(key, []).append(c)
+    return [(items[0], [x["id"] for x in items[1:]]) for items in groups.values()]
 
 
 def compute_effect(data_dir, base_state_id, changes):

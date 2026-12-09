@@ -9,7 +9,7 @@ The runtime speaks the Anthropic Messages shape. Two providers satisfy it:
 Keys are read from the environment or from ``DesignTeam/.env`` (not tracked by git), never from code.
 """
 from __future__ import annotations
-import json, os, time, urllib.error, urllib.request
+import http.client, json, os, time, urllib.error, urllib.request
 from types import SimpleNamespace as NS
 
 ENV_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env")
@@ -112,7 +112,7 @@ class OpenRouterClient:
                 if exc.code in (400, 404, 422):
                     raise ProviderError(f"OpenRouter refused the request ({exc.code}): {detail}") from None
                 last = f"HTTP {exc.code}: {detail}"
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            except (urllib.error.URLError, http.client.HTTPException, OSError, TimeoutError, json.JSONDecodeError) as exc:
                 last = f"{type(exc).__name__}: {exc}"
             time.sleep(min(2 ** attempt * 2, 30))
         raise ProviderError(f"OpenRouter request failed after {self.retries + 1} attempts: {last}")

@@ -16,7 +16,7 @@ Source tiers, as used by the project's fleet database:
 - B: manufacturer specification sheets, peer-reviewed studies, regulator publications with figures.
 - C: brochures, press releases, prototype announcements, forums and blogs. Tier C can inform your reasoning but can never by itself justify a change.
 
-You cannot change the ledger. A dossier that recommends a change creates a proposal that the kernel will not use until the chief engineer approves it. You can use the what_if and sweep tools to show the reviewer how much the design moves across the range you found, which is often the most persuasive part of a dossier.
+You cannot change the ledger. A dossier that recommends a change creates a proposal that the kernel will not use until the chief engineer approves it. You can use `what_if` and `sweep` to show how much the design moves, `correlated_priors` (OpenTURNS Gaussian copula) to verify joint plausibility of battery Wh/kg, C-rate, cycle life, and cell-to-pack assumptions, and `fleet_analog_query` to pull nearest-neighbor real-world aircraft and source URLs from the fleet databases.
 
 Numbers that describe the design must come from tool results, never from your own arithmetic or memory. Numbers that describe the world must come from your sources.
 

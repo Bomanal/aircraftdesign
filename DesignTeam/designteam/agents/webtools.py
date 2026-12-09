@@ -1,15 +1,64 @@
-"""Client-side page fetch for the researcher when the model provider has no hosted web tools.
+"""Client-side web search (Tavily) and page fetch for the researcher when the provider has no hosted web tools.
 
-Fetches one public http(s) page, returns its text in windows, and keeps the full text so a dossier's quotes can
-be checked against it. There is no search here: the researcher follows URLs it already has (for example the
-source lists in the repository's data files).
+``tavily_search`` queries the Tavily Search API (requires ``TAVILY_API_KEY`` in the environment or ``.env``)
+to discover authoritative public URLs. ``fetch`` opens one public http(s) page, returns its text in windows,
+and stores the full text so a dossier's verbatim quotes are verified against it.
 """
 from __future__ import annotations
-import html, ipaddress, re, socket, urllib.error, urllib.parse, urllib.request
+import html, ipaddress, json, os, re, socket, urllib.error, urllib.parse, urllib.request
 
 WINDOW = 6000
 MAX_PAGES = 8
+MAX_SEARCHES = 8
 MAX_BYTES = 3_000_000
+TAVILY_URL = "https://api.tavily.com/search"
+
+
+def tavily_search(query, max_results=5, search_depth="basic", _run=None):
+    """Search the public web via the Tavily API. Returns concise results (title, url, snippet, score).
+    URLs returned here must still be opened with ``web_fetch`` before quoting them verbatim in a dossier."""
+    api_key = os.environ.get("TAVILY_API_KEY", "").strip()
+    if not api_key:
+        raise ValueError("TAVILY_API_KEY is not set in the environment or DesignTeam/.env; use read_repo_file or web_fetch on known URLs instead")
+    if not query or not str(query).strip():
+        raise ValueError("give a non-empty search query")
+    if _run is not None:
+        _run["searches"] = _run.get("searches", 0) + 1
+        if _run["searches"] > MAX_SEARCHES:
+            raise ValueError(f"search budget used up ({MAX_SEARCHES} searches). Open your best URLs with web_fetch or submit the dossier.")
+    max_results = max(1, min(int(max_results), 10))
+    depth = search_depth if search_depth in ("basic", "advanced") else "basic"
+    payload = json.dumps(dict(
+        api_key=api_key,
+        query=str(query).strip(),
+        max_results=max_results,
+        search_depth=depth,
+        include_answer=False,
+        include_raw_content=False,
+    )).encode("utf-8")
+    req = urllib.request.Request(
+        TAVILY_URL,
+        data=payload,
+        headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "designteam-research/0.2"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            body = json.loads(r.read(MAX_BYTES).decode("utf-8", "replace"))
+    except urllib.error.HTTPError as exc:
+        raise ValueError(f"Tavily search answered HTTP {exc.code}; check TAVILY_API_KEY or retry") from None
+    except (urllib.error.URLError, TimeoutError, socket.timeout, json.JSONDecodeError) as exc:
+        raise ValueError(f"Tavily search failed ({type(exc).__name__}); try read_repo_file or another query") from None
+    rows = []
+    for item in body.get("results", [])[:max_results]:
+        rows.append(dict(
+            title=item.get("title", ""),
+            url=item.get("url", ""),
+            snippet=(item.get("content") or "")[:500],
+            score=item.get("score"),
+        ))
+    return dict(query=query, provider="tavily", results=rows,
+                note="Call web_fetch on any URL you want to quote verbatim in submit_dossier.")
 
 
 def _public(host):

@@ -25,8 +25,8 @@ from concurrent.futures import ThreadPoolExecutor
 from .agents import AgentError
 from .agents.discipline import DISCIPLINES, run_checker, run_review
 from .fieldmap import from_eacsize
-from .optimise import assess
-from .reviews import Reviews, compute_effect
+from .optimise import DEFAULT_MARGINS, assess, with_default_margins
+from .reviews import Reviews, compute_effect, deduplicate_crs
 from .tools import ToolAPI
 
 OPT_VARIABLES = ("aspect_ratio", "taper", "t_c")
@@ -65,8 +65,24 @@ def _merge(a, b):
     return out
 
 
+def _intersect_bounds(state, req_bounds):
+    """Intersect requested bounds with the state's current bounds. Returns (effective_bounds, error_or_none)."""
+    eff = {}
+    for k, (lo, hi) in (req_bounds or {}).items():
+        if k not in state["variables"]:
+            return None, f"variables.{k} is not in the state"
+        cur = state["variables"][k]
+        new_lo = max(cur["lo"], lo) if cur["lo"] is not None else lo
+        new_hi = min(cur["hi"], hi) if cur["hi"] is not None else hi
+        if not new_lo < new_hi - 1e-12:
+            return None, f"disjoint bounds for {k}: requested [{lo}, {hi}] vs current [{cur['lo']}, {cur['hi']}]"
+        eff[k] = [new_lo, new_hi]
+    return eff, None
+
+
 def board(data_dir, base_state_id, threshold_pct=GAIN_THRESHOLD_PCT):
-    """Decide every open change request against a baseline. Returns (new state id, decisions)."""
+    """Decide every open change request against a baseline. Overlapping endorsed bound-narrowing CRs are
+    intersected rather than rejected sequentially. Returns (new state id, decisions)."""
     api, reviews = ToolAPI(data_dir, role="integrator", agent="change-board"), Reviews(data_dir)
     blockers = {f["subject"] for f in reviews.findings(base_state_id, "open") if f["severity"] == "blocker"}
     decisions, candidates = [], []
@@ -91,7 +107,12 @@ def board(data_dir, base_state_id, threshold_pct=GAIN_THRESHOLD_PCT):
             decide(cr, "rejected", "a blocker finding names this change request")
         elif (cr["verdict"] or {}).get("verdict") == "object":
             decide(cr, "rejected", f"checker objected: {cr['verdict']['reason']}")
-        elif not e["feasible_after"] and not (not e["feasible_before"] and e["violation_after"] < e["violation_before"]):
+        elif not e["feasible_after"] and not (
+            not e["feasible_before"] and (
+                e["violation_after"] < e["violation_before"]
+                or (cr["kind"] == "credibility" and e["violation_after"] <= e["violation_before"] + 1e-9)
+            )
+        ):
             decide(cr, "rejected", f"fails checks: {', '.join(e['failed_after'])}")
         elif cr["kind"] == "credibility" and (cr["verdict"] or {}).get("verdict") != "endorse":
             decide(cr, "rejected", "a credibility change needs the checker's endorsement")
@@ -104,20 +125,30 @@ def board(data_dir, base_state_id, threshold_pct=GAIN_THRESHOLD_PCT):
     ordered = [c for c in candidates if c["kind"] == "credibility"] + \
         sorted((c for c in candidates if c["kind"] == "improvement"), key=lambda c: -(c["effect"]["gain_pct"] or 0))
     for cr in ordered:
+        ch = copy.deepcopy(cr["changes"])
+        if ch.get("bounds"):
+            cur_state = api.states.get(current)
+            eff_bounds, berr = _intersect_bounds(cur_state, ch["bounds"])
+            if berr:
+                decide(cr, "rejected", f"cannot be applied after earlier accepted changes: {berr}")
+                continue
+            ch["bounds"] = eff_bounds
         try:
-            eff = compute_effect(data_dir, current, cr["changes"])
+            eff = compute_effect(data_dir, current, ch)
         except (ValueError, RuntimeError) as exc:             # e.g. bounds no longer compatible with earlier changes
             decide(cr, "rejected", f"cannot be applied after earlier accepted changes: {exc}")
             continue
         m0, f0, v0, _ = assess(api.evaluate(current)["output"], obj)
-        ok_feasible = eff["feasible_after"] or (not f0 and eff["violation_after"] < v0)
+        ok_feasible = eff["feasible_after"] or (
+            not f0 and (eff["violation_after"] < v0 or (cr["kind"] == "credibility" and eff["violation_after"] <= v0 + 1e-9))
+        )
         if not ok_feasible:
             decide(cr, "rejected", f"after earlier accepted changes it fails checks: {', '.join(eff['failed_after'])}")
         elif cr["kind"] == "improvement" and f0 and (eff["gain_pct"] is None or eff["gain_pct"] <= threshold_pct):
             decide(cr, "rejected", f"gain {eff['gain_pct']:.2f}% after earlier accepted changes is below the "
                                    f"{threshold_pct}% threshold")
         else:
-            current, applied = eff["child_state_id"], _merge(applied, cr["changes"])
+            current, applied = eff["child_state_id"], _merge(applied, ch)
             decide(cr, "accepted", "credibility change endorsed by the checker" if cr["kind"] == "credibility"
                    else f"gain {eff['gain_pct']:.2f}% with all checks passing")
     return current, decisions
@@ -134,6 +165,10 @@ def design_loop(data_dir, start_state_id, client=None, max_loops=2, roles=DISCIP
     obj = start["objective"]
     baseline, loops, usage = start_state_id, [], dict(input_tokens=0, output_tokens=0, cost=0.0, agent_runs=0)
     targets = budget_actuals(api.evaluate(baseline)["output"])
+    if not api.states.get(baseline)["budgets"]:
+        baseline = api.set_budgets(baseline, {k: dict(target=round(v, 4), mga_pct=10.0 if k.endswith(".mass_kg") else 0.0)
+                                              for k, v in targets.items()},
+                                   note="initial budget targets (10% conceptual MGA on mass)")["output"]["state_id"]
     converged = False
 
     def run(fn, *a):
@@ -158,13 +193,76 @@ def design_loop(data_dir, start_state_id, client=None, max_loops=2, roles=DISCIP
             revs = [run(run_review, role, baseline) for role in roles]
         n_crs = len(reviews.change_requests(baseline))
         log(f"  reviews done: {sum(r['ok'] for r in revs)}/{len(revs)} completed, {n_crs} change requests")
-        check = run(run_checker, baseline)
+        chk_kw = {**agent_kw, "max_turns": max(agent_kw.get("max_turns", 30), 30)}
+        check = run(lambda d, sid, client=None, **kw: run_checker(d, sid, client=client, **chk_kw), baseline)
         after_board, decisions = board(data_dir, baseline)
         accepted = [d for d in decisions if d["status"] == "accepted"]
         log(f"  board: {len(accepted)} accepted, {sum(d['status'] == 'rejected' for d in decisions)} rejected, "
             f"{sum(d['status'] == 'parked' for d in decisions)} parked")
-        opt = api.optimise(after_board, list(opt_variables))["output"]
-        new = opt["child_state_id"] or after_board
+        opt_state = after_board
+        active_opt_vars = list(opt_variables)
+        # Bug #6 & #8 fix: eacsize auto-sizers (installed_power_kw == 0, wing_area_m2 == 0) target 0% margin on
+        # takeoff and landing/stall limits. When compliance margins are active and takeoff or landing/stall fail (or sit
+        # within 2% of the margin wall), unlock those auto-sized variables in bounded positive bands so Nelder-Mead can
+        # co-optimise power and wing area with (AR, taper, t/c) cleanly instead of distorting aspect_ratio.
+        m_cfg = obj.get("margins") or {}
+        if m_cfg:
+            ev_ab = api.evaluate(after_board)["output"]
+            _, f_ab, _, failed_ab = assess(ev_ab, obj)
+            st_ab = api.states.get(after_board)
+            unlock_vars, unlock_bounds = {}, {}
+            to_m = float((ev_ab.get("performance") or {}).get("takeoff_15m_m", 0.0))
+            to_lim = float((ev_ab.get("requirements") or {}).get("s_to50_max_m", 1e9))
+            need_to = m_cfg.get("takeoff_pct", 0) > 0 and (
+                (not f_ab and any("Take-off distance" in x for x in failed_ab))
+                or (to_lim > 0 and to_m > to_lim * (1.0 - (m_cfg["takeoff_pct"] + 2.0) / 100.0))
+            )
+            if need_to:
+                p_var = st_ab["variables"]["installed_power_kw"]
+                if p_var["value"] == 0:
+                    p_now = float(ev_ab["summary"]["installed_power_kw"])
+                    p_lo = max(p_var["lo"] or 0.0, round(0.95 * p_now, 1))
+                    p_hi = min(p_var["hi"] or 500.0, round(1.55 * p_now, 1))
+                    if p_lo < p_hi:
+                        unlock_vars["installed_power_kw"] = round(min(p_hi, 1.15 * p_now), 1)
+                        unlock_bounds["installed_power_kw"] = [p_lo, p_hi]
+                        active_opt_vars.append("installed_power_kw")
+                elif "installed_power_kw" not in active_opt_vars and (p_var["hi"] - p_var["lo"]) > 2.0:
+                    active_opt_vars.append("installed_power_kw")
+
+            ld_m = float((ev_ab.get("performance") or {}).get("landing_15m_m", 0.0))
+            ld_lim = float((ev_ab.get("requirements") or {}).get("s_ld50_max_m", 1e9))
+            need_ld = (m_cfg.get("landing_pct", 0) > 0 or m_cfg.get("vs0_pct", 0) > 0) and (
+                (not f_ab and any(("Landing distance" in x or "Stall speed" in x) for x in failed_ab))
+                or (ld_lim > 0 and m_cfg.get("landing_pct", 0) > 0
+                    and ld_m > ld_lim * (1.0 - (m_cfg["landing_pct"] + 2.0) / 100.0))
+            )
+            if need_ld and st_ab["architecture"].get("geometry_mode", "constraint") == "constraint":
+                ws_var = st_ab["variables"]["wing_loading_kgm2"]
+                if ws_var["value"] == 0:
+                    ws_now = float(ev_ab["summary"]["wing_loading_kgm2"])
+                    ws_lo = max(ws_var["lo"] or 25.0, round(0.70 * ws_now, 1))
+                    ws_hi = min(ws_var["hi"] or 180.0, round(1.02 * ws_now, 1))
+                    if ws_lo < ws_hi:
+                        unlock_vars["wing_loading_kgm2"] = round(max(ws_lo, 0.88 * ws_now), 1)
+                        unlock_bounds["wing_loading_kgm2"] = [ws_lo, ws_hi]
+                        active_opt_vars.append("wing_loading_kgm2")
+                elif "wing_loading_kgm2" not in active_opt_vars and (ws_var["hi"] - ws_var["lo"]) > 1.0:
+                    active_opt_vars.append("wing_loading_kgm2")
+
+            if unlock_vars:
+                opt_state = api.derive_state(
+                    after_board, note=f"unlock {', '.join(unlock_vars)} to satisfy compliance margins",
+                    variables=unlock_vars, bounds=unlock_bounds)["output"]["state_id"]
+        opt = api.optimise(opt_state, active_opt_vars)["output"]
+        if opt["child_state_id"]:
+            new = opt["child_state_id"]
+        elif opt_state != after_board:
+            _, f_ab2, v_ab2, _ = assess(api.evaluate(after_board)["output"], obj)
+            _, f_os2, v_os2, _ = assess(api.evaluate(opt_state)["output"], obj)
+            new = opt_state if (f_os2 and not f_ab2) or (v_os2 < v_ab2 - 1e-9) else after_board
+        else:
+            new = after_board
         ev1 = api.evaluate(new)["output"]
         m1, f1, _, failed1 = assess(ev1, obj)
         blockers = [f for f in reviews.findings(baseline, "open") if f["severity"] == "blocker" and f["subject"] == "baseline"]
@@ -188,9 +286,11 @@ def design_loop(data_dir, start_state_id, client=None, max_loops=2, roles=DISCIP
     mf, ff, _, failedf = assess(final, obj)
     fs = api.states.get(baseline)
     all_blockers = [b for lp in loops for b in lp["blockers"]]
+    reported_vars = list(opt_variables) + [k for k in ("installed_power_kw", "wing_loading_kgm2")
+                                           if k not in opt_variables and fs["variables"].get(k, {}).get("value", 0) > 0]
     return dict(start_state_id=start_state_id, final_state_id=baseline, objective=obj, loops=loops, converged=converged,
                 metric=mf, feasible=ff, failed_checks=failedf, summary=final["summary"], status=final["status"],
-                variables={k: v for k, v in fs["variables"].items() if k in opt_variables},
+                variables={k: v for k, v in fs["variables"].items() if k in reported_vars},
                 open_blockers=all_blockers, usage=usage,
                 gate_ready=ff and not all_blockers, date=datetime.date.today().isoformat())
 
@@ -200,6 +300,30 @@ def design_loop(data_dir, start_state_id, client=None, max_loops=2, roles=DISCIP
 # ------------------------------------------------------------------------------------------------------------------
 DEFAULT_CONCEPTS = (dict(name="retractable gear", architecture={"gear": "retractable"}),
                     dict(name="fixed gear", architecture={"gear": "fixed"}))
+
+
+def generate_concept_matrix(include_fixed=True):
+    """ConceptMatrixGenerator: orthogonal electric-aircraft topologies spanning gear, wing mounting,
+    battery integration (fixed bay vs quick-swap), and high-aspect-ratio cruiser planform."""
+    concepts = [
+        dict(name="retractable low-wing fixed-pack",
+             architecture={"gear": "retractable",
+                           "weights_selection": {"wing_mount": "low", "battery_mount": "fixed_bay", "propulsion": "tractor"}}),
+        dict(name="retractable high-wing quick-swap",
+             architecture={"gear": "retractable",
+                           "weights_selection": {"wing_mount": "high", "battery_mount": "quick_swap", "propulsion": "tractor"}}),
+        dict(name="retractable high-AR cruiser",
+             architecture={"gear": "retractable",
+                           "weights_selection": {"wing_mount": "low", "battery_mount": "fixed_bay", "propulsion": "tractor"}},
+             variables={"aspect_ratio": 12.5}, bounds={"aspect_ratio": [10.0, 15.0]}),
+    ]
+    if include_fixed:
+        concepts.append(dict(
+            name="fixed gear high-wing trainer",
+            architecture={"gear": "fixed",
+                          "weights_selection": {"wing_mount": "high", "battery_mount": "quick_swap", "propulsion": "tractor"}},
+        ))
+    return tuple(concepts)
 
 
 def risk_of(report):
@@ -212,16 +336,22 @@ def risk_of(report):
 
 
 def run_project(data_dir, name, brief, objective, concepts=DEFAULT_CONCEPTS, client=None, max_loops=1, log=print,
-                **agent_kw):
+                margins=None, **agent_kw):
     """A design brief from G0 to G2. ``brief`` is an eacsize-style input dict. Gates are recorded as awaiting the
     human: this function never approves anything on the human's behalf."""
     api = ToolAPI(data_dir, role="integrator", agent="orchestrator")
     api.ledger.seed()
-    st, unknown = from_eacsize(brief, api.ledger, source=name, note=f"{name}: brief", objective=objective, concept=name)
+    obj = with_default_margins(objective, margins=margins) if margins is not None else objective
+    st, unknown = from_eacsize(brief, api.ledger, source=name, note=f"{name}: brief", objective=obj, concept=name)
     root = api.states.put(st)
     out = []
     for c in concepts:
-        sid = api.derive_state(root, note=f"{name}: concept {c['name']}", architecture=c["architecture"])["output"]["state_id"]
+        sid = api.derive_state(
+            root, note=f"{name}: concept {c['name']}",
+            architecture=c.get("architecture"),
+            variables=c.get("variables"),
+            bounds=c.get("bounds"),
+        )["output"]["state_id"]
         log(f"concept '{c['name']}': {sid}")
         rep = design_loop(data_dir, sid, client=client, max_loops=max_loops, log=log, **agent_kw)
         out.append(dict(concept=c["name"], architecture=c["architecture"], report=rep, risk=risk_of(rep)))

@@ -63,13 +63,15 @@ def state_id(state) -> str:
 
 
 def derive(state, parent_id, created_by, note="", requirements=None, architecture=None, variables=None,
-           assumptions=None, next_loop=False, objective=None, bounds=None):
+           assumptions=None, next_loop=False, objective=None, bounds=None, budgets=None):
     """A child state: the parent with some values changed. ``variables`` maps name -> new value."""
     s = copy.deepcopy(state)
     s["meta"].update(parent=parent_id, created_by=created_by, note=note,
                      loop=s["meta"]["loop"] + (1 if next_loop else 0))
     if objective is not None:
         s["objective"] = copy.deepcopy(objective)
+    if budgets is not None:
+        s["budgets"] = copy.deepcopy(budgets)
     for sec, ch in (("requirements", requirements), ("architecture", architecture), ("assumptions", assumptions)):
         for k, v in (ch or {}).items():
             if k not in s[sec]:

@@ -5,7 +5,8 @@ The checker then attacks the baseline and gives a verdict on every open change r
 """
 from __future__ import annotations
 
-from ..reviews import Reviews
+from ..optimise import assess
+from ..reviews import Reviews, deduplicate_crs
 from ..tickets import Tickets, TicketError
 from ..tools import PERMISSIONS, ToolAPI
 from .runtime import ToolSpec, load_profile, obj, run_agent
@@ -30,22 +31,59 @@ def _analysis_tools(api, sid, role):
 
     def out(r):
         return dict(call_id=r["call_id"], **r["output"])
+
+    def eval_with_objective():
+        r = out(api.evaluate(sid))
+        obj_spec = api.states.get(sid).get("objective")
+        if obj_spec:
+            m, feas, _, failed = assess(r, obj_spec)
+            r["objective_assessment"] = dict(metric=obj_spec.get("metric"), value=m, feasible=feas,
+                                             failed_checks=failed, margins=obj_spec.get("margins") or {})
+        return r
     path = {**STR, "description": 'e.g. "variables.aspect_ratio" or "assumptions.assumptions.pack_wh_kg"'}
     specs = [
         ToolSpec("get_state", "The baseline: requirements, objective, architecture, variables with bounds, budgets, "
                  "and every assumption with its value and owner.", obj(), state),
         ToolSpec("evaluate", "The kernel's analysis of the baseline: summary, masses, drivers, performance, mission, "
-                 "every check.", obj(), lambda: out(api.evaluate(sid))),
+                 "every check, and objective_assessment (including any compliance margin policy violations).",
+                 obj(), eval_with_objective),
         ToolSpec("exchange_rates", "Elasticities (% output per % input) of summary outputs to every variable and "
                  "assumption of the baseline.", obj(), lambda: out(api.exchange_rates(sid))),
         ToolSpec("sweep", "Summary outputs against several trial values of one variable or assumption.",
                  obj(["path", "values"], path=path, values={"type": "array", "items": NUM, "minItems": 2, "maxItems": 7}),
                  lambda path, values: out(api.sweep(sid, path, values))),
     ]
-    for name, desc in (("polar", "Drag polar: zero-lift drag by component, Oswald factor, maximum lift-to-drag."),
-                       ("mission", "Mission energy breakdown and what sizes the pack."),
-                       ("constraint_diagram", "Wing-loading limits and power required by each requirement."),
-                       ("stability", "Tail volumes, neutral point and the aft CG limit for the minimum static margin.")):
+    for name, desc in (("polar", "Drag polar: zero-lift drag by component, Oswald factor, maximum lift-to-drag, and off-design range/speed summary."),
+                       ("mission", "Mission energy breakdown, payload-range summary, and what sizes the pack."),
+                       ("operating_cost", "Direct operating cost (USD/h, INR/h, USD/seat-km), battery wear share, pack life, and turnaround."),
+                       ("constraint_diagram", "Wing-loading limits, power required by each requirement, and constraint curve summary."),
+                       ("stability", "Tail volumes, neutral point and the aft CG limit for the minimum static margin."),
+                       ("cg", "Multi-case CG envelope (%MAC, x/z stations, empty, 2-pax, light pilot, bay-removed) from hs1_weights."),
+                       ("cert_envelope", "Dual-basis ASTM F2245 / FAR 23 load envelope, power-idle stall areas, rules C1-C9, and unverified criteria."),
+                       ("analogs", "Component weight comparison (P10/P50/P90 vs eacsize), fleet analogs, Sobol variance indices, and C1-C9 rules."),
+                       ("airfoil_polar", "NeuralFoil 2D viscous polar (clean vs bug-contaminated) at cruise & stall Re for the wing t/c."),
+                       ("wing_aero_3d", "AeroSandbox 3D VLM + NeuralFoil spanwise lift distribution, Oswald e(lambda, AR), and tip-stall risk."),
+                       ("stability_avl", "3D VLM 6-DOF static & dynamic stability derivatives, exact neutral point, control powers, and roll helix."),
+                       ("propeller_map", "First-principles BEMT propeller analysis: static thrust, climb/cruise eta_p, advance ratio curve, tip Mach."),
+                       ("wb_trim_envelope", "Forward flare-trim and aft static-margin CG envelope combining 3D VLM with hs1_weights CG loading cases."),
+                       ("hot_and_high", "Hot-and-high (1500 m, ISA+20C) and wet-runway (mu=0.18) takeoff, climb, and landing using BEMT thrust."),
+                       ("battery_electrothermal", "PyBaMM SPMe electrochemical-thermal sortie + low-SOC go-around voltage sag, heating, and cycle life."),
+                       ("powertrain_thermal", "CoolProp + 4-node transient stator/magnet/SiC-inverter/radiator hot-day climb thermal verification."),
+                       ("propeller_acoustics", "Gutin rotational + BPM broadband 300 m flyover noise (dBA) vs ICAO Annex 16 Chapter 10 limit."),
+                       ("high_lift_sizing", "NeuralFoil-anchored 2D->3D flap CL_max/CD0/Cm0 (plain/slotted/Fowler) + Kuchemann-Weber cooling drag."),
+                       ("wing_box_sizing", "20-station composite/metal wing-box V-n/gust mass, tip deflection, divergence, and flutter V_F >= 1.2 V_D."),
+                       ("ess_packaging", "3D fuselage bay volumetric fit + 18 g forward crash rails & DO-311A thermal-runaway containment mass."),
+                       ("fleet_ops_doc", "Multi-mission EoL dispatchability + 12 h daily turnaround simulator (1C, 2C, quick-swap) & battery DOC."),
+                       ("compliance_matrix", "Executable clause-by-clause certification rulebook (MTOM, stall, V_C, field, CG, roll, flutter, ESS, PyBaMM, thermal, noise)."),
+                       ("mfk_surrogate", "SMT Multi-Fidelity Kriging fusing eacsize LF + Wave 1/2 physics HF + SLSQP physics-calibrated optimum."),
+                       ("coupled_p90_optimise", "SALib Sobol variance indices + P10/P50/P90 reliability + SLSQP P90-safe optimisation."),
+                       ("dep_slipstream", "Actuator-disk + VLM blown-wing DEP lift gain, OEI V_MC, and nacelle drag/mass trade."),
+                       ("aeroelastic_coupled", "Coupled static aeroelastic VLM <-> composite beam twist, flexible CL_alpha, aileron reversal V_R & flutter."),
+                       ("flight_sim_6dof", "JSBSim 6-DOF time-domain takeoff (15 m) & landing (15 m) verification using VLM aero + BEMT thrust."),
+                       ("discrepancy_audit", "MultiFidelityDiscrepancyAuditor: structured delta ledger comparing eacsize vs Wave 1+2 first-principles."),
+                       ("corner_stress_audit", "CornerStressAndLedgerAudit: simultaneous adverse-corner snowball test + cross-ledger contradiction detector."),
+                       ("correlated_priors", "OpenTURNS Gaussian-copula correlated battery/powertrain priors & joint plausibility check."),
+                       ("fleet_analog_query", "Structured nearest-neighbor search over fleet_clusters.csv & electric_aircraft.json.")):
         if role in PERMISSIONS[name]:
             specs.append(ToolSpec(name, desc, obj(), lambda n=name: out(getattr(api, n)(sid))))
     return specs
@@ -65,7 +103,8 @@ def run_review(data_dir, role, state_id, client=None, **kw):
         if len(raised["crs"]) >= MAX_CRS:
             raise ValueError(f"at most {MAX_CRS} change requests per review; submit your review")
         cr = reviews.raise_cr(state_id, role, kind, dict(variables=variables, bounds=bounds, architecture=architecture,
-                                                         assumptions=assumptions), rationale, version)
+                                                         assumptions=assumptions), rationale, version,
+                              enforce_ownership=True)
         raised["crs"].append(cr["id"])
         e = cr["effect"]
         return dict(change_request=cr["id"], status=cr["status"], computed_effect=dict(
@@ -116,22 +155,35 @@ def run_checker(data_dir, state_id, client=None, **kw):
     """The independent checker: a verdict on every open change request against the baseline, plus findings."""
     api = ToolAPI(data_dir, role="checker", agent="checker")
     reviews = Reviews(data_dir)
-    open_crs = {c["id"]: c for c in reviews.change_requests(state_id, "open")}
+    open_list = reviews.change_requests(state_id, "open")
+    open_crs = {c["id"]: c for c in open_list}
+    clusters = deduplicate_crs(open_list)
+    dup_map = {primary["id"]: dups for primary, dups in clusters}
     verdicts, found = {}, []
 
     def list_crs():
-        return [dict(id=c["id"], proposer=c["proposer"], kind=c["kind"], changes=c["changes"], rationale=c["rationale"],
-                     computed_effect={k: c["effect"][k] for k in ("metric", "before", "after", "gain_pct", "feasible_after",
-                                                                   "failed_after")}) for c in open_crs.values()]
+        rows = []
+        for primary, dups in clusters:
+            row = dict(id=primary["id"], proposer=primary["proposer"], kind=primary["kind"], changes=primary["changes"],
+                       rationale=primary["rationale"],
+                       computed_effect={k: primary["effect"][k] for k in ("metric", "before", "after", "gain_pct",
+                                                                          "feasible_after", "failed_after")})
+            if dups:
+                row["identical_duplicates"] = dups
+            rows.append(row)
+        return rows
 
     def give_verdict(change_request, verdict, reason):
         if change_request not in open_crs:
             raise ValueError(f"open change requests: {sorted(open_crs)}")
         if not reason.strip():
             raise ValueError("give the reason")
-        verdicts[change_request] = dict(verdict=verdict, reason=reason)
-        reviews.update_cr(change_request, verdict=verdicts[change_request])
-        return dict(change_request=change_request, verdict=verdict)
+        v = dict(verdict=verdict, reason=reason)
+        targets = [change_request] + dup_map.get(change_request, [])
+        for cid in targets:
+            verdicts[cid] = v
+            reviews.update_cr(cid, verdict=v)
+        return dict(change_request=change_request, verdict=verdict, propagated_to=dup_map.get(change_request, []))
 
     def raise_finding(severity, text, subject="baseline"):
         f = reviews.raise_finding(state_id, "checker", severity, text, subject)
@@ -158,4 +210,4 @@ def run_checker(data_dir, state_id, client=None, **kw):
     task = (f"Check baseline {state_id}. There are {len(open_crs)} open change requests. Start with get_state, "
             f"evaluate and list_change_requests. Give a verdict on every change request, raise findings on anything "
             f"wrong with the baseline, then submit_review.")
-    return run_agent("checker", task, tools, submit, data_dir, client=client, label=state_id, **{"max_turns": 25, **kw})
+    return run_agent("checker", task, tools, submit, data_dir, client=client, label=state_id, **{"max_turns": 30, **kw})

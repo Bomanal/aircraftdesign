@@ -18,8 +18,14 @@ def _norm(url):
     return url.strip().rstrip("/").lower()
 
 
-REPO_EVIDENCE = ("WPPestimation/eacsize/data/electric_aircraft.json", "WeightEstimation/data/fleet/fleet_clusters.csv",
-                 "WPPestimation/eacsize/README.md")
+REPO_EVIDENCE = (
+    "WPPestimation/eacsize/data/electric_aircraft.json",
+    "WeightEstimation/data/fleet/fleet_clusters.csv",
+    "WeightEstimation/data/sources.csv",
+    "WeightEstimation/data/aircraft_candidates.csv",
+    "WPPestimation/eacsize/README.md",
+    "WPPestimation/risen_eas.py",
+)
 
 
 def read_repo_file(path, offset=0):
@@ -119,10 +125,15 @@ def run_researcher(data_dir, ticket_id, client=None, **kw):
         except ProviderError as exc:
             from .runtime import AgentError
             raise AgentError(str(exc)) from None
-    if getattr(client, "provider", "anthropic") != "anthropic":   # no hosted web tools: fetch pages ourselves
+    if getattr(client, "provider", "anthropic") != "anthropic":   # no hosted web tools: Tavily search + client page fetch
         tools.append(ToolSpec(
-            "web_fetch", "Open a public web page by URL and read its text. There is no web search: use URLs you "
-            "already have, such as the source lists in the repository data files, or well-known official pages.",
+            "web_search", "Search the public web via Tavily (requires TAVILY_API_KEY) to find authoritative "
+            "TCDS, POH, NASA/NACA, or datasheet URLs. Open promising URLs with web_fetch before quoting them.",
+            obj(["query"], query=STR, max_results={"type": "integer"},
+                search_depth={"type": "string", "enum": ["basic", "advanced"]}),
+            webtools.tavily_search, wants_run=True))
+        tools.append(ToolSpec(
+            "web_fetch", "Open a public web page by URL and read its text verbatim so quotes can be verified.",
             obj(["url"], url=STR, offset={"type": "integer"}), webtools.fetch, wants_run=True))
     if sid:
         tools += [
@@ -132,6 +143,19 @@ def run_researcher(data_dir, ticket_id, client=None, **kw):
             ToolSpec("sweep", "Summary outputs of the reference design across several trial values of this entry.",
                      obj(["values"], values={"type": "array", "items": NUM, "minItems": 2, "maxItems": 9}),
                      lambda values: api.sweep(sid, f"assumptions.{eid}", values)["output"]),
+            ToolSpec("correlated_priors", "OpenTURNS Gaussian-copula correlated battery/powertrain priors: verify "
+                     "joint plausibility of cell Wh/kg, C-rate, cycle life, and c2p fraction and get P10/P50/P90.",
+                     obj([], cell_wh_kg=NUM, c_rate_max=NUM, cycle_life_80pct=NUM, c2p_frac=NUM),
+                     lambda cell_wh_kg=None, c_rate_max=None, cycle_life_80pct=None, c2p_frac=None:
+                     api.correlated_priors(sid, cell_wh_kg=cell_wh_kg, c_rate_max=c_rate_max,
+                                           cycle_life_80pct=cycle_life_80pct, c2p_frac=c2p_frac)["output"]),
+            ToolSpec("fleet_analog_query", "Search fleet_clusters.csv and electric_aircraft.json for nearest real-world "
+                     "aircraft analogs by seats, MTOM, and powertrain with primary source URLs.",
+                     obj([], query_seats={"type": "integer"}, query_mtom_kg=NUM, powertrain=STR,
+                         top_k={"type": "integer"}),
+                     lambda query_seats=None, query_mtom_kg=None, powertrain=None, top_k=6:
+                     api.fleet_analog_query(sid, query_seats=query_seats, query_mtom_kg=query_mtom_kg,
+                                            powertrain=powertrain, top_k=top_k)["output"]),
         ]
     evidence_item = dict(type="object", additionalProperties=False, required=["source", "quote", "tier", "finding"],
                          properties=dict(source={**STR, "description": "Exact URL opened in this session, or a "
