@@ -58,6 +58,13 @@ PRESETS = {
                     seat_layout="side_by_side", gear="retractable", geometry_mode="constraint",
                     category="MOSAIC-LSA"),
     ),
+    "two_seat_solve_400km": dict(
+        title="Two-seat, solve MTOM for 400 km at 216 km/h (end of life, 30 min reserve, 350 Wh/kg cell -> 262.5 Wh/kg pack)",
+        inputs=dict(mode="solve_mtom", target="range", target_range_km=400, size_at_eol=True, seats=2,
+                    seat_layout="side_by_side", gear="retractable", geometry_mode="constraint",
+                    category="MOSAIC-LSA"),
+        assumptions=dict(pack_wh_kg=262.5),
+    ),
     "hansa_ng_e950": dict(
         title="E-Hansa conversion at 950 kg (fixed Hansa-NG wing, 100 kW, 190 Wh/kg)",
         inputs=dict(mode="fixed_mtom", mtom_kg=950, seats=2, seat_layout="side_by_side", gear="fixed",

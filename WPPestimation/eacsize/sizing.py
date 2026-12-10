@@ -5,7 +5,7 @@ performance and mission (step 9) and the result record (step 10).
 """
 from __future__ import annotations
 import math, time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .model import DesignInputs, Mission, Requirements, Assumptions, CATEGORIES, to_dict
 from .physics import (G, KT, rho_at, RHO0, make_geometry, cd0_buildup, oswald, Polar, structure,
@@ -40,7 +40,12 @@ def calibration(A: Assumptions):
     fam = class2_family(A.weight_method) or "raymer"
     struct = sum(structure(fam, g, r["mtom_kg"], r["seats"], r["gear"], q, A).values())
     systems = sum(raymer_systems(g, r["mtom_kg"], r["seats"], A).values())
-    cd0_raw, _ = cd0_buildup(g, r["v_cal_ms"], r["h_cal_m"], A)
+    # Anchor the Risen C_D0 reference to Risen's own laminar/misc defaults so sweeping the target
+    # aircraft's laminar fraction does not invert k_cd0 (preserves bit-identical defaults).
+    d = Assumptions()
+    a_ref = replace(A, lam_frac_wing=d.lam_frac_wing, lam_frac_tail=d.lam_frac_tail,
+                    lam_frac_fus=d.lam_frac_fus, misc_drag_frac=d.misc_drag_frac)
+    cd0_raw, _ = cd0_buildup(g, r["v_cal_ms"], r["h_cal_m"], a_ref)
     return dict(method=fam, struct_ref_raw_kg=struct, systems_ref_raw_kg=systems, cd0_raw_ref=cd0_raw,
                 k_struct=A.ref_struct_kg / struct, k_sys=A.ref_systems_kg / systems,
                 k_cd0=r["cd0_elec"] / cd0_raw)

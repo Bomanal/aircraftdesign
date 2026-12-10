@@ -4,3 +4,4 @@ __pycache__/
 
 # HS1 weights results generated on demand from the eacsize dashboard (WeightEstimation pipeline)
 WPPestimation/runs/hs1_weights/
+DesignTeam/.venv_physics/

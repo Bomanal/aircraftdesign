@@ -1,0 +1,579 @@
+{
+ "ablation": "A: kernel and numeric optimiser, no agents",
+ "date": "2026-11-16",
+ "kernel_commit": "95cfd58",
+ "objective": {
+  "metric": "summary.mtom_kg",
+  "sense": "min",
+  "kernel_checks": true,
+  "constraints": []
+ },
+ "optimised_variables": [
+  "aspect_ratio",
+  "taper",
+  "t_c"
+ ],
+ "max_evals": 300,
+ "seed": 0,
+ "cases": [
+  {
+   "case": "velis_electro",
+   "title": "Pipistrel Velis Electro",
+   "kind": "flown, type certified",
+   "sources": [
+    "WPPestimation/eacsize/presets.py (velis_electro_check)",
+    "WPPestimation/eacsize/data/electric_aircraft.json (EASA TCDS A.573, Pipistrel)",
+    "WeightEstimation/data/fleet/fleet_clusters.csv (pip_velis_electro: wing area, span)"
+   ],
+   "truth": {
+    "mtom_kg": 600.0,
+    "oew_excl_battery_kg": 288.0,
+    "battery_kg": 140.0,
+    "battery_kwh": 24.78,
+    "wing_area_m2": 9.51,
+    "span_m": 10.71,
+    "aspect_ratio": 12.06142,
+    "installed_power_kw": 57.6
+   },
+   "brief": {
+    "target_range_km": 109.882217,
+    "payload_override_kg": 172.0,
+    "v_cruise_kmh": 170.0,
+    "vs0_max_kt": 43.685735,
+    "s_to50_max_m": 387.216379,
+    "s_ld50_max_m": 445.413281,
+    "roc_min_ms": 4.472005,
+    "pack_wh_kg": 177.0
+   },
+   "rows": [
+    {
+     "label": "closure check (real geometry and empty mass)",
+     "values": {
+      "mtom_kg": 600.008717,
+      "oew_excl_battery_kg": 288.0,
+      "battery_kg": 140.001366,
+      "battery_kwh": 24.780242,
+      "wing_area_m2": 9.51,
+      "span_m": 10.71,
+      "aspect_ratio": 12.06142,
+      "installed_power_kw": 57.6
+     },
+     "error_pct": {
+      "mtom_kg": 0.001452833333341156,
+      "oew_excl_battery_kg": 0.0,
+      "battery_kg": 0.0009757142857072917,
+      "battery_kwh": 0.0009765940274417898,
+      "wing_area_m2": 0.0,
+      "span_m": 0.0,
+      "aspect_ratio": 0.0,
+      "installed_power_kw": 0.0
+     },
+     "state_id": "S3948879cd4225067",
+     "status": "infeasible",
+     "output_hash": "e620032c73a9d925a91e5f1fd63c5a8c",
+     "failed": [
+      "MTOM within EU-UL600 (600.009 against 600)"
+     ]
+    },
+    {
+     "label": "kernel sizing, default variables (raymer_calibrated)",
+     "values": {
+      "mtom_kg": 562.005217,
+      "oew_excl_battery_kg": 243.465633,
+      "battery_kg": 146.537829,
+      "battery_kwh": 25.937196,
+      "wing_area_m2": 8.907783,
+      "span_m": 8.614048,
+      "aspect_ratio": 8.33,
+      "installed_power_kw": 60.289844
+     },
+     "error_pct": {
+      "mtom_kg": -6.332463833333331,
+      "oew_excl_battery_kg": -15.463321875000002,
+      "battery_kg": 4.669877857142849,
+      "battery_kwh": 4.669878934624693,
+      "wing_area_m2": -6.33246056782334,
+      "span_m": -19.570046685340806,
+      "aspect_ratio": -30.936821700927418,
+      "installed_power_kw": 4.669868055555557
+     },
+     "weight_method": "raymer_calibrated",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "stall",
+     "power_driver": "climb",
+     "state_id": "Se6cfb79ecebbd613",
+     "status": "ok",
+     "output_hash": "310b14b35e642eaeb6bf127f6b0ced0b",
+     "failed": []
+    },
+    {
+     "label": "kernel + optimiser (raymer_calibrated)",
+     "values": {
+      "mtom_kg": 561.267621,
+      "oew_excl_battery_kg": 243.424718,
+      "battery_kg": 145.838957,
+      "battery_kwh": 25.813495,
+      "wing_area_m2": 8.896092,
+      "span_m": 8.70296,
+      "aspect_ratio": 8.51402,
+      "installed_power_kw": 60.002308
+     },
+     "error_pct": {
+      "mtom_kg": -6.455396500000006,
+      "oew_excl_battery_kg": -15.477528472222218,
+      "battery_kg": 4.170683571428567,
+      "battery_kwh": 4.170682001614199,
+      "wing_area_m2": -6.4553943217665655,
+      "span_m": -18.739869281045767,
+      "aspect_ratio": -29.411130696054027,
+      "installed_power_kw": 4.170673611111107
+     },
+     "weight_method": "raymer_calibrated",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "stall",
+     "power_driver": "climb",
+     "state_id": "S270381199cf386f4",
+     "status": "ok",
+     "output_hash": "3a1d21cc1414b42168ccd267bc2b38c8",
+     "optimised": {
+      "aspect_ratio": 8.51402,
+      "taper": 0.3,
+      "t_c": 0.2
+     },
+     "feasible": true,
+     "improved": true,
+     "at_bounds": [
+      "taper",
+      "t_c"
+     ],
+     "evaluations": 237,
+     "failed": []
+    },
+    {
+     "label": "kernel sizing, default variables (roskam_calibrated)",
+     "values": {
+      "mtom_kg": 598.479007,
+      "oew_excl_battery_kg": 271.127877,
+      "battery_kg": 155.33851,
+      "battery_kwh": 27.494916,
+      "wing_area_m2": 9.485892,
+      "span_m": 8.889178,
+      "aspect_ratio": 8.33,
+      "installed_power_kw": 63.910695
+     },
+     "error_pct": {
+      "mtom_kg": -0.2534988333333293,
+      "oew_excl_battery_kg": -5.858376041666662,
+      "battery_kg": 10.95607857142858,
+      "battery_kwh": 10.95607748184019,
+      "wing_area_m2": -0.25350157728706646,
+      "span_m": -17.001139122315607,
+      "aspect_ratio": -30.936821700927418,
+      "installed_power_kw": 10.956067708333325
+     },
+     "weight_method": "roskam_calibrated",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "stall",
+     "power_driver": "climb",
+     "state_id": "Se24d8d7a877fbfb0",
+     "status": "ok",
+     "output_hash": "929af30a7cac262cc3bea27309af6a2f",
+     "failed": []
+    },
+    {
+     "label": "kernel + optimiser (roskam_calibrated)",
+     "values": {
+      "mtom_kg": 553.474762,
+      "oew_excl_battery_kg": 216.055132,
+      "battery_kg": 165.418727,
+      "battery_kwh": 29.279115,
+      "wing_area_m2": 8.772575,
+      "span_m": 6.818698,
+      "aspect_ratio": 5.3,
+      "installed_power_kw": 65.135936
+     },
+     "error_pct": {
+      "mtom_kg": -7.754206333333324,
+      "oew_excl_battery_kg": -24.980856944444447,
+      "battery_kg": 18.156233571428565,
+      "battery_kwh": 18.156234866828086,
+      "wing_area_m2": -7.754206098843324,
+      "span_m": -36.33335200746966,
+      "aspect_ratio": -56.058241898549255,
+      "installed_power_kw": 13.08322222222222
+     },
+     "weight_method": "roskam_calibrated",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "stall",
+     "power_driver": "climb",
+     "state_id": "S0d7648d4ed5ec762",
+     "status": "ok",
+     "output_hash": "9b116692fdb8f967b1d59e734b454c5b",
+     "optimised": {
+      "aspect_ratio": 5.3,
+      "taper": 0.9440742,
+      "t_c": 0.2
+     },
+     "feasible": true,
+     "improved": true,
+     "at_bounds": [
+      "t_c"
+     ],
+     "evaluations": 188,
+     "failed": []
+    },
+    {
+     "label": "kernel sizing, default variables (electric_regression)",
+     "values": {
+      "mtom_kg": 579.739585,
+      "oew_excl_battery_kg": 256.918939,
+      "battery_kg": 150.816907,
+      "battery_kwh": 26.694593,
+      "wing_area_m2": 9.188873,
+      "span_m": 8.748903,
+      "aspect_ratio": 8.33,
+      "installed_power_kw": 62.050379
+     },
+     "error_pct": {
+      "mtom_kg": -3.3767358333333277,
+      "oew_excl_battery_kg": -10.792035069444436,
+      "battery_kg": 7.726362142857133,
+      "battery_kwh": 7.72636400322841,
+      "wing_area_m2": -3.376729758149323,
+      "span_m": -18.31089635854342,
+      "aspect_ratio": -30.936821700927418,
+      "installed_power_kw": 7.726352430555552
+     },
+     "weight_method": "electric_regression",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "stall",
+     "power_driver": "climb",
+     "state_id": "Sbc4cb6151542e6f4",
+     "status": "ok",
+     "output_hash": "f055976a666086c11db673895631ac61",
+     "failed": []
+    },
+    {
+     "label": "kernel + optimiser (electric_regression)",
+     "values": {
+      "mtom_kg": 521.631681,
+      "oew_excl_battery_kg": 224.181556,
+      "battery_kg": 125.449245,
+      "battery_kwh": 22.204516,
+      "wing_area_m2": 8.267862,
+      "span_m": 12.859131,
+      "aspect_ratio": 20.0,
+      "installed_power_kw": 51.613399
+     },
+     "error_pct": {
+      "mtom_kg": -13.061386500000008,
+      "oew_excl_battery_kg": -22.159181944444445,
+      "battery_kg": -10.393396428571425,
+      "battery_kwh": -10.393397901533492,
+      "wing_area_m2": -13.061388012618302,
+      "span_m": 20.06658263305321,
+      "aspect_ratio": 65.81795509981411,
+      "installed_power_kw": -10.393404513888889
+     },
+     "weight_method": "electric_regression",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "stall",
+     "power_driver": "climb",
+     "state_id": "Sdff8b7641a89c307",
+     "status": "ok",
+     "output_hash": "7238ac386f088b273dd3e1295a6b5a20",
+     "optimised": {
+      "aspect_ratio": 20.0,
+      "taper": 0.3,
+      "t_c": 0.10572836000000001
+     },
+     "feasible": true,
+     "improved": true,
+     "at_bounds": [
+      "aspect_ratio",
+      "taper"
+     ],
+     "evaluations": 214,
+     "failed": []
+    }
+   ]
+  },
+  {
+   "case": "e_hansa_950",
+   "title": "E-Hansa conversion, 950 kg",
+   "kind": "design study, not flown",
+   "sources": [
+    "WPPestimation/eacsize/presets.py (hansa_ng_e950, from the E-Hansa study)"
+   ],
+   "truth": {
+    "mtom_kg": 950.0,
+    "oew_excl_battery_kg": 510.0,
+    "battery_kg": 290.0,
+    "battery_kwh": 55.1,
+    "wing_area_m2": 13.0,
+    "span_m": 10.51,
+    "aspect_ratio": 8.496931,
+    "installed_power_kw": 100.0
+   },
+   "brief": {
+    "target_range_km": 71.563615,
+    "payload_override_kg": 150.0,
+    "v_cruise_kmh": 130.0,
+    "vs0_max_kt": 48.364701,
+    "s_to50_max_m": 478.516128,
+    "s_ld50_max_m": 475.21175,
+    "roc_min_ms": 4.040539,
+    "pack_wh_kg": 190.0
+   },
+   "rows": [
+    {
+     "label": "closure check (real geometry and empty mass)",
+     "values": {
+      "mtom_kg": 950.001906,
+      "oew_excl_battery_kg": 510.0,
+      "battery_kg": 290.000713,
+      "battery_kwh": 55.100135,
+      "wing_area_m2": 13.0,
+      "span_m": 10.51,
+      "aspect_ratio": 8.496931,
+      "installed_power_kw": 100.0
+     },
+     "error_pct": {
+      "mtom_kg": 0.00020063157894343787,
+      "oew_excl_battery_kg": 0.0,
+      "battery_kg": 0.0002458620689720129,
+      "battery_kwh": 0.0002450090744105595,
+      "wing_area_m2": 0.0,
+      "span_m": 0.0,
+      "aspect_ratio": 0.0,
+      "installed_power_kw": 0.0
+     },
+     "state_id": "S0210fde4869e377e",
+     "status": "ok",
+     "output_hash": "d6396921181b54d6a27d9b54078907f6",
+     "failed": []
+    },
+    {
+     "label": "kernel sizing, default variables (raymer_calibrated)",
+     "values": {
+      "mtom_kg": 572.876411,
+      "oew_excl_battery_kg": 234.420176,
+      "battery_kg": 188.446474,
+      "battery_kwh": 35.80483,
+      "wing_area_m2": 7.839361,
+      "span_m": 8.080958,
+      "aspect_ratio": 8.33,
+      "installed_power_kw": 64.98155
+     },
+     "error_pct": {
+      "mtom_kg": -39.69721989473685,
+      "oew_excl_battery_kg": -54.035259607843145,
+      "battery_kg": -35.018457241379316,
+      "battery_kwh": -35.01845735027223,
+      "wing_area_m2": -39.69722307692308,
+      "span_m": -23.1117221693625,
+      "aspect_ratio": -1.9646034550592435,
+      "installed_power_kw": -35.01845
+     },
+     "weight_method": "raymer_calibrated",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "landing",
+     "power_driver": "climb",
+     "state_id": "Sef9bebbe1eb396d6",
+     "status": "ok",
+     "output_hash": "45387894be00e7afc757028dc6d62547",
+     "failed": []
+    },
+    {
+     "label": "kernel + optimiser (raymer_calibrated)",
+     "values": {
+      "mtom_kg": 553.353244,
+      "oew_excl_battery_kg": 238.803386,
+      "battery_kg": 164.544618,
+      "battery_kwh": 31.263477,
+      "wing_area_m2": 7.572202,
+      "span_m": 10.130979,
+      "aspect_ratio": 13.55441,
+      "installed_power_kw": 56.73953
+     },
+     "error_pct": {
+      "mtom_kg": -41.75229010526316,
+      "oew_excl_battery_kg": -53.175806666666666,
+      "battery_kg": -43.26047655172413,
+      "battery_kwh": -43.26047731397459,
+      "wing_area_m2": -41.75229230769231,
+      "span_m": -3.606289248334918,
+      "aspect_ratio": 59.52124361136981,
+      "installed_power_kw": -43.26047
+     },
+     "weight_method": "raymer_calibrated",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "landing",
+     "power_driver": "climb",
+     "state_id": "S72c5b531a165ded4",
+     "status": "ok",
+     "output_hash": "fcd6f765404f2730cf9d0a2f66a6c693",
+     "optimised": {
+      "aspect_ratio": 13.554409999999999,
+      "taper": 0.3,
+      "t_c": 0.2
+     },
+     "feasible": true,
+     "improved": true,
+     "at_bounds": [
+      "taper",
+      "t_c"
+     ],
+     "evaluations": 263,
+     "failed": []
+    },
+    {
+     "label": "kernel sizing, default variables (roskam_calibrated)",
+     "values": {
+      "mtom_kg": 641.823326,
+      "oew_excl_battery_kg": 280.692381,
+      "battery_kg": 211.126415,
+      "battery_kwh": 40.114019,
+      "wing_area_m2": 8.782845,
+      "span_m": 8.553426,
+      "aspect_ratio": 8.33,
+      "installed_power_kw": 72.80222
+     },
+     "error_pct": {
+      "mtom_kg": -32.43964989473685,
+      "oew_excl_battery_kg": -44.962278235294114,
+      "battery_kg": -27.19778793103448,
+      "battery_kwh": -27.19778765880218,
+      "wing_area_m2": -32.439653846153846,
+      "span_m": -18.616308277830637,
+      "aspect_ratio": -1.9646034550592435,
+      "installed_power_kw": -27.197779999999995
+     },
+     "weight_method": "roskam_calibrated",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "landing",
+     "power_driver": "climb",
+     "state_id": "Sc8c2154f3a355180",
+     "status": "ok",
+     "output_hash": "a8941738696e85b26102297ef87720fa",
+     "failed": []
+    },
+    {
+     "label": "kernel + optimiser (roskam_calibrated)",
+     "values": {
+      "mtom_kg": 614.621221,
+      "oew_excl_battery_kg": 253.201985,
+      "battery_kg": 211.412883,
+      "battery_kwh": 40.168448,
+      "wing_area_m2": 8.410606,
+      "span_m": 7.69565,
+      "aspect_ratio": 7.04147,
+      "installed_power_kw": 72.895138
+     },
+     "error_pct": {
+      "mtom_kg": -35.30302936842105,
+      "oew_excl_battery_kg": -50.35255196078431,
+      "battery_kg": -27.09900586206897,
+      "battery_kwh": -27.099005444646103,
+      "wing_area_m2": -35.30303076923077,
+      "span_m": -26.77783063748811,
+      "aspect_ratio": -17.129255256986312,
+      "installed_power_kw": -27.104861999999997
+     },
+     "weight_method": "roskam_calibrated",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "landing",
+     "power_driver": "climb",
+     "state_id": "S8b1f7d219121abb1",
+     "status": "ok",
+     "output_hash": "baeca1792732ab199a1561fcbdeca84b",
+     "optimised": {
+      "aspect_ratio": 7.04147,
+      "taper": 0.5876405,
+      "t_c": 0.14738876
+     },
+     "feasible": true,
+     "improved": true,
+     "at_bounds": [],
+     "evaluations": 271,
+     "failed": []
+    },
+    {
+     "label": "kernel sizing, default variables (electric_regression)",
+     "values": {
+      "mtom_kg": 782.017012,
+      "oew_excl_battery_kg": 374.771063,
+      "battery_kg": 257.242829,
+      "battery_kwh": 48.876138,
+      "wing_area_m2": 10.701285,
+      "span_m": 9.441489,
+      "aspect_ratio": 8.33,
+      "installed_power_kw": 88.704433
+     },
+     "error_pct": {
+      "mtom_kg": -17.682419789473684,
+      "oew_excl_battery_kg": -26.515477843137248,
+      "battery_kg": -11.29557620689656,
+      "battery_kwh": -11.295575317604364,
+      "wing_area_m2": -17.682423076923072,
+      "span_m": -10.166612749762123,
+      "aspect_ratio": -1.9646034550592435,
+      "installed_power_kw": -11.295567000000005
+     },
+     "weight_method": "electric_regression",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "landing",
+     "power_driver": "climb",
+     "state_id": "Se672393554fe58ad",
+     "status": "ok",
+     "output_hash": "bc58c97b325df8a0f99726771a63b865",
+     "failed": []
+    },
+    {
+     "label": "kernel + optimiser (electric_regression)",
+     "values": {
+      "mtom_kg": 538.543556,
+      "oew_excl_battery_kg": 236.24263,
+      "battery_kg": 152.300522,
+      "battery_kwh": 28.937099,
+      "wing_area_m2": 7.369543,
+      "span_m": 12.140464,
+      "aspect_ratio": 20.0,
+      "installed_power_kw": 52.517427
+     },
+     "error_pct": {
+      "mtom_kg": -43.31120463157895,
+      "oew_excl_battery_kg": -53.67791568627452,
+      "battery_kg": -47.48257862068965,
+      "battery_kwh": -47.48257894736842,
+      "wing_area_m2": -43.31120769230769,
+      "span_m": 15.513453853472884,
+      "aspect_ratio": 135.3791033491975,
+      "installed_power_kw": -47.482573
+     },
+     "weight_method": "electric_regression",
+     "battery_driver": "c_rate",
+     "wing_loading_driver": "landing",
+     "power_driver": "climb",
+     "state_id": "Sfdbd5d27341850d1",
+     "status": "ok",
+     "output_hash": "83f0aa99cfd97b22c534254a4c097327",
+     "optimised": {
+      "aspect_ratio": 20.0,
+      "taper": 0.3,
+      "t_c": 0.08
+     },
+     "feasible": true,
+     "improved": true,
+     "at_bounds": [
+      "aspect_ratio",
+      "taper",
+      "t_c"
+     ],
+     "evaluations": 258,
+     "failed": []
+    }
+   ]
+  }
+ ]
+}

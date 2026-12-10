@@ -1,0 +1,1252 @@
+{
+ "project": "four_seat_200km",
+ "date": "2026-11-16",
+ "objective": {
+  "metric": "summary.mtom_kg",
+  "sense": "min",
+  "kernel_checks": true,
+  "constraints": []
+ },
+ "brief_state_id": "S7a4e5b45d0333402",
+ "dropped_brief_keys": [],
+ "concepts": [
+  {
+   "concept": "retractable gear",
+   "architecture": {
+    "gear": "retractable"
+   },
+   "report": {
+    "start_state_id": "S3a3e9e2b3ddb07fb",
+    "final_state_id": "S5c7d2e3646874bd6",
+    "objective": {
+     "constraints": [],
+     "kernel_checks": true,
+     "metric": "summary.mtom_kg",
+     "sense": "min"
+    },
+    "loops": [
+     {
+      "loop": 1,
+      "baseline": "S3a3e9e2b3ddb07fb",
+      "metric_before": 1067.529519,
+      "feasible_before": true,
+      "budgets": [
+       {
+        "line": "structures_weights.mass_kg",
+        "target": 346.61145999999997,
+        "actual": 346.61145999999997,
+        "change_pct": 0.0
+       },
+       {
+        "line": "propulsion_energy.mass_kg",
+        "target": 360.90853500000003,
+        "actual": 360.90853500000003,
+        "change_pct": 0.0
+       },
+       {
+        "line": "aerodynamics.cd0",
+        "target": 0.011183,
+        "actual": 0.011183,
+        "change_pct": 0.0
+       },
+       {
+        "line": "aerodynamics.ld_max",
+        "target": 21.65252,
+        "actual": 21.65252,
+        "change_pct": 0.0
+       },
+       {
+        "line": "propulsion_energy.installed_power_kw",
+        "target": 129.070364,
+        "actual": 129.070364,
+        "change_pct": 0.0
+       },
+       {
+        "line": "propulsion_energy.battery_kwh",
+        "target": 86.203591,
+        "actual": 86.203591,
+        "change_pct": 0.0
+       },
+       {
+        "line": "integrator.mtom_kg",
+        "target": 1067.529519,
+        "actual": 1067.529519,
+        "change_pct": 0.0
+       }
+      ],
+      "reviews": [
+       {
+        "role": "aerodynamics",
+        "summary": "Aerodynamic review of S3a3e9e2b3ddb07fb.\n\nWhat the numbers say: drag build-up is sane (C_D0 0.0112 after the Risen calibration factor 0.826, split wing 0.00478 / fuselage 0.00463 / htail 0.00123 / vtail 0.00055 / gear 0.0 because the gear is retractable), Oswald e = 0.801 with L/D_max = 21.65 \u2014 a reasonable value for a 4-seat LSA at AR 8.3. Mission points are not drag-starved: cruise only needs 39 W/kg against a 115 W/kg take-off requirement, and power (take-off) and landing distance, not drag, drive MTOM.\n\nTwo change requests raised:\n1. CR0012 (improvement) \u2014 aspect_ratio 8.33 -> 12, bounds narrowed to [9,14]. The sweep gives an interior MTOM minimum (AR 5: 1194 kg, AR 8.33: 1067.5, AR 12: 1044.3, AR 16: 1056.7, AR 20: 1111.0), i.e. with raymer_calibrated the weight method does respond to span and the extra structure is paid for by the 36 kg of battery saved. Kernel-verified gain 2.17% on MTOM, L/D_max 21.65 -> 24.02, all checks feasible. Bounding it below 20 keeps the optimiser out of the flat-but-unrealistic high-AR corner (20 corresponds to a ~13.7 m span at this area).\n2. CR0013 (credibility) \u2014 t_c narrowed to [0.10, 0.16] and taper to [0.45, 0.85]. Sweeps confirm both levers are essentially unpriced: t_c 0.08->0.20 moves MTOM by only +0.02% and cuts L/D_max 0.5%, and taper's lowest MTOM sits at the 0.30 bound, so the kernel is crediting thick/th strongly tapered wings with mass relief while charging no drag, no maximum-lift and no tip-stall penalty (the documented Phase-1 exploit). Baseline values (0.15 / 0.5) are retained, so the objective is unaffected.\n\nFindings / not changed: cl_max_clean 1.6, cl_max_to 1.8, cl_max_land 2.0 are achievable for a plain/single-slotted-flap composite LSA section at 2-4e6, so I left them. However, cl_max_land is by far the highest-leverage aerodynamic assumption on the objective (elasticity +0.24 MTOM, +0.54 battery mass; the landing check sits exactly at 500 m, so wing loading is pinned by it) and its sweep is non-monotonic above 2.0 (2.4 returns MTOM 1447 kg / range 402 km, a discontinuity). I opened research ticket T0006 on substantiated flap C_Lmax for this class rather than working around it with a guess. Note also that take-off cl_max has the opposite sign to landing (1.8 -> 2.0 lowers MTOM to 1045 kg but cuts continuous ROC to 4.74 m/s), which is a trim/CD0-flap artefact worth watching after the optimiser run. Service ceiling 12 km and the 1.5 take-off factor are known kernel artefacts, not claimed as margin.\n\nBudget lines: none specified for this review.",
+        "budget_status": "No budgets were given in the state (budgets: {}), so nothing to report against. Objective position: baseline MTOM 1067.5 kg -> 1044.3 kg with CR0012 accepted (kernel-computed, feasible, no failed checks); CR0013 neutral on the objective.",
+        "change_requests": [
+         "CR0012",
+         "CR0013"
+        ],
+        "findings": [],
+        "ok": true,
+        "run_id": "A37e28a3927df",
+        "turns": 9
+       },
+       {
+        "role": "structures_weights",
+        "summary": "Structures/weights review of S3a3e9e2b3ddb07fb. The baseline is sound in method (weight_method = raymer_calibrated, a class-II method that does respond to wing geometry, so the planform trade-offs are meaningful) but the mass build-up is optimistic in two places I own.\n\nMass breakdown vs comparators: OEW excl. battery 420.2 kg, battery 287.3 kg, MTOM 1067.5 kg. Structure (wing 88.2 + fus 80.7 + tails 13.5) is only ~182 kg against a ref_struct_kg calibration target of 190 kg (k_struct = 0.965), which is credible for a composite four-seater. What is not credible is the systems side: the kernel's own build-up gives systems_ref_raw_kg = 98.3 against a 45 kg calibration target for the two-seat Risen, producing k_sys = 0.458 \u2014 i.e. every fixed-equipment item is discounted to roughly half its build-up value on a four-seat side-by-side layout with a second row and a larger electrical distribution system. That is an anchor problem, not a typo, and MTOM responds at +0.151 %/% to it.\n\nThree change requests raised (all feasible, no failed checks):\n1. CR0001 (improvement) aspect_ratio 8.33 -> 12. Kernel-verified MTOM 1067.53 -> 1044.31 kg (-2.17%). The gain is real and not free structure: OEW rises 420.2 -> 432.7 kg while the energy-sized battery falls 287.3 -> 251.6 kg via L/D 21.65 -> 24.02. The AR sweep has a clear interior minimum (1050.4 @10, 1044.3 @12, 1045.0 @13, 1047.5 @14, 1056.7 @16, 1111.0 @20), so this is a genuine optimum, not a bound run-away.\n2. CR0002 (credibility) narrow t_c to [0.09, 0.17] and taper to [0.40, 1.00]. Cost measured at zero MTOM. Justification: t_c 0.08->0.20 moves MTOM by under 1.1 kg and L/D by 0.5%, so the thick-wing drag/cl_max penalty the memory flags is absent; taper 0.30 reads 2.6 kg BETTER than 0.50 with no tip-stall model, an obvious exploit for the numeric optimiser.\n3. CR0015 (credibility) narrow aspect_ratio to [8, 14], cost measured at zero MTOM. Keeps the post-board optimiser inside spans (~10.4-12.0 m) where the Raymer-style structural scaling is valid; the kernel applies no spar-buckling, aileron-geometry or gear-clearance penalty at 15-16 m spans, and the low-AR corner is separately flagged as suspect in the methods memory.\n\nTwo research tickets opened instead of worked around: T0001 on battery_install_frac = 0 / battery_bay_l = 0 \u2014 the baseline installs a 287.3 kg, 191.6 L pack with zero installation mass and no volume check, and battery_installation shows 0.0 kg in the breakdown, so that is mass simply missing from the objective; T0005 on ref_systems_kg = 45 kg for a four-seat class.\n\nOne finding recorded (F0008): span_m is entirely inert here (sweeping 9/12/16/20/25 m returns bit-identical 1067.5295 kg) because geometry_mode=constraint derives span from AR and the landing-driven area, so its [5, 25] bound is decorative; and cl_max_land / mu_brake both carry POSITIVE MTOM elasticity while landing sits exactly on the 500 m limit, which is backwards from physics (worse landing flaps should lengthen the roll, not shrink MTOM). I did not exploit either.\n\nBudget: no budget lines are set in the state, so nothing to report against; all three change requests were individually kernel-evaluated and none failed a check. Recommended baseline position after these: AR 12, t_c and taper held in buildable range, MTOM ~1044 kg, with the systems and battery-installation masses still to be closed out by the two tickets before that number is treated as achieved.",
+        "budget_status": "No budget lines defined in the state (budgets = {}); no budget consumed or breached. Used 3 of 3 permitted change requests (CR0001, CR0002, CR0015), 2 research tickets, 1 finding.",
+        "change_requests": [
+         "CR0001",
+         "CR0002",
+         "CR0015"
+        ],
+        "findings": [
+         "F0008"
+        ],
+        "ok": true,
+        "run_id": "Af168530d11f9",
+        "turns": 7
+       },
+       {
+        "role": "propulsion_energy",
+        "summary": "Discipline review of S3a3e9e2b3ddb07fb (propulsion & energy).\n\nWHAT SIZES THE PACK\nThe pack is energy-sized, not power-sized: battery_need_kg = {energy 287.3, specific_power 243.1, c_rate 243.1}, closure driver = \"energy\". Take-off is the installed-power driver (129.1 kW; pw_required W/kg: takeoff 115.1 > climb 78.5 > ceiling 46.2 > cruise 39.2), and at that power the pack sees C-rate 1.69 of 2.0 and 508 of 600 W/kg, so both power-related limits pass with real margin. The efficiency chain is internally consistent (eta_chain_cruise 0.7079 = 0.96 x 0.98 x 0.95 x 0.99 x 0.80; eta_elec 0.8848), and DoD 0.9 / SoH_eol 0.8 give 62.1 kWh usable at EOL against the 200 km EOL-sized range, so the sizing logic hangs together. Service ceiling 12 km and the 1.5x take-off factor are known kernel artifacts, not energy findings.\n\nCHANGE REQUESTS RAISED (3, at the cap)\n- CR0009 (improvement): aspect_ratio 8.33 -> 12. Kernel returns MTOM 1067.5 -> 1044.3 kg (-2.17%), feasible, no failed checks. Higher L/D_max (21.65 -> 24.02) shrinks the energy-sized pack (287.3 -> 251.6 kg) faster than raymer_calibrated structural mass grows (420.2 -> 432.7 kg). Continuous RoC improves 5.81 -> 6.04 m/s, endurance 1.50 -> 1.61 h, take-off distance essentially unchanged (486.6 -> 487.2 m). This is a genuine interior optimum, not the documented AR upper-bound artifact: MTOM rises again at AR 13 and is 1111 kg at AR 20.\n- CR0010 (credibility): narrow t_c to [0.10, 0.16]. Sweep shows the kernel gives thickness no meaningful drag or stall cost (MTOM varies 0.1% across 0.08-0.20; L/D_max only 21.71 -> 21.60; V_S0 immobile), so 0.20 is exploitable. Effect on objective: zero at the baseline point.\n- CR0011 (credibility): narrow taper to [0.45, 0.85]. Sweep shows taper 0.30 returns a LOWER MTOM (1064.9) and HIGHER L/D_max (21.74) than 0.50, which is physically backwards and matches the known tip-stall/span-efficiency gap. Cost: 0.00% at the baseline point.\n\nOPEN ITEM (not worked around)\nThe single largest driver in my discipline is pack specific energy, and the ledger contradicts itself: pack_wh_kg = 300 (mine) vs regression_pack_wh_kg = 170 (weights), with battery_install_frac = 0 (no enclosure/cooling/BMS mass) and battery_bay_l = 0 (volume unchecked) despite the pack needing 191.6 L. Because the pack is energy-sized, MTOM elasticity to this entry is -0.63 %/% (270 Wh/kg -> 1147.7 kg; 240 -> 1265.2 kg; 200 -> marginal/infeasible). My attempt to open a ticket was rejected because T0002 is already open on assumptions.pack_wh_kg; I recorded finding F0003 instead and will not treat 300 Wh/kg as reviewed until T0002 resolves. If it lands near 240 Wh/kg, ~18% MTOM moves and the AR/pack trade above should be re-run.\n\nBUDGET LINES: no budgets are set on this state (budgets = {}), so nothing to report against. All raised changes were checked against the kernel's own limits list before submission; two are zero-cost on the objective.",
+        "budget_status": "No budget lines defined in the baseline (budgets = {}), so I am not constrained by any. Change-request allowance fully used: 3 of 3. All three returned feasible_after = true with no failed checks.",
+        "change_requests": [
+         "CR0009",
+         "CR0010",
+         "CR0011"
+        ],
+        "findings": [
+         "F0003"
+        ],
+        "ok": true,
+        "run_id": "Abe2b379a5b38",
+        "turns": 8
+       },
+       {
+        "role": "flight_mechanics",
+        "summary": "Reviewed S3a3e9e2b3ddb07fb from flight mechanics / control. Baseline: MTOM 1067.5 kg, S 11.95 m2, b 9.98 m, AR 8.33, wing loading 89.4 kg/m2 (landing-driven), installed power 129.1 kW (take-off-driven).\n\n1) Improvement raised (CR0008, accepted-computed): aspect_ratio 8.33 -> 12. The AR sweep with raymer_calibrated weights shows an interior MTOM minimum near AR 12 (1044.3 kg, -2.17%), because L/D_max rises 21.65 -> 24.02 and the battery shrinks 287.3 -> 251.6 kg while wing loading stays pinned by the landing constraint, so V_S0 is unchanged at 52.0 KCAS (limit 61). All checks still pass at AR 12: take-off 487.2 m / 500 m, landing 500 m / 500 m, continuous ROC 6.04 m/s / 3.0, EOL range exactly 200 km, endurance 1.61 h / 1.5 h. The MTOM basin is flat from AR 11 to 13 (1045.9 / 1044.3 / 1045.0), so the board can take AR 11 for only ~1.6 kg more and keep a more conventional LSA roll rate. Note the kernel does not model roll rate, wing droop or aileron authority at high AR.\n\n2) Credibility raised (CR0014): bounds narrowed to t_c [0.10, 0.16] and taper [0.45, 0.80]. Sweeps confirm the known gaps - t_c 0.20 still buys structural mass with no drag or C_Lmax penalty (cl_max is a fixed ledger value independent of t_c), and taper 0.30 buys ~2.6 kg MTOM on pure structural credit with no tip-stall model. Baseline values (0.15, 0.5) sit inside the new ranges, so the objective is unchanged (-0.00%) and only the optimiser's free ride is closed.\n\n3) Research ticket T0004 opened on stability.tail_efficiency: neutral point (0.523 MAC) and hence the aft CG limit (0.423 MAC) come entirely from placeholder ledger values (eta_t 0.9, fuselage NP shift 0.05 MAC, Helmbold downwash 0.379), and the kernel sizes tails by volume coefficient only with no trim check. With a ~250-290 kg nose pack and only 4.15 m tail arm I do not trust the aft limit at 0.42 MAC without evidence.\n\nFindings for the record, no CR raised: landing distance over 15 m sits exactly on the 500 m limit with zero margin, and mu_brake (0.35) has elasticity 0.18 on MTOM, so any optimiser that leans on braking friction is exploiting an unvalidated empirical value. Service ceiling reads 12 km only because there is no power-lapse model - I do not treat it as real. Take-off carries the 1.5x empirical factor and is the power driver, so installed power is more sensitive to that factor (elasticity 0.29 on MTOM, 2.47 on ROC) than to drag. Pack at take-off is 1.69 C / 508 W/kg against 2.0 C / 600 W/kg limits - comfortable, so energy, not C-rate, is binding here.",
+        "budget_status": "No explicit budget lines were given in the state. Used 2 of the 3 allowed change requests (1 improvement, 1 credibility) and 1 research ticket. Both CRs computed feasible with no failed checks; the credibility change costs nothing on the objective.",
+        "change_requests": [
+         "CR0008",
+         "CR0014"
+        ],
+        "findings": [],
+        "ok": true,
+        "run_id": "A7843b7c645f7",
+        "turns": 8
+       },
+       {
+        "role": "requirements_operations",
+        "summary": "Reviewed S3a3e9e2b3ddb07fb from requirements/operations. The mission does close - 200 km at end of life, V_mp endurance, 4 seats x (85 kg + 5 kg baggage) = 360 kg payload, C-rate and pack-power checks inside limits - but the baseline sits on three limits rather than inside them.\n\nWhat I raised (all supported by tool results):\n1. CR0004 (improvement, MTOM 1067.53 -> 1056.47 kg, -1.04%, feasible, no failed checks): wing loading set to 85 kg/m2 with its upper bound narrowed there. Root cause is that wing_loading_driver = landing pins the wing at 89.36 kg/m2, which makes landing_15m exactly 500.0 m against the 500 m requirement (zero field margin) and leaves V_mp endurance at 1.4973 h, just under the 1.5 h endurance target. The sweep shows the lower wing loading is better on every operational axis at once: V_S0 51.99 -> 50.71 KCAS, take-off 486.6 -> 485.2 m, endurance 1.529 h, EOL range still closed at 200 km.\n2. CR0005 (credibility, no objective cost): t_c narrowed to 0.10-0.16 and taper to 0.45-0.90. My sweeps confirm the documented exploit on this baseline - t_c = 0.20 still returns a lower OEW with ld_max barely moving, and taper = 0.30 is the lowest MTOM of the sweep with V_S0 frozen at 51.99 KCAS, so the optimiser can bank free mass from geometry the kernel does not charge drag or maximum-lift/tip-stall penalties for.\n3. CR0006 (credibility, no objective cost): aspect-ratio upper bound to 11. The AR sweep shows MTOM falling to 1045.0 kg at AR 13 before rising again, so the post-board optimiser will climb there - but there is no span, roll-rate or ground-handling check in the kernel, so that 22 kg is unmodelled span the operator has to tie down and garage. AR 10.5 keeps the kernel's own benefit (MTOM 1047.8 kg, EOL range 200 km) without the runaway.\n\nResearch ticket T0003 on soh_eol (0.80): the pack is energy-sized (287.3 kg by energy vs 243.1 kg by C-rate) and EOL range closes at exactly 200 km, so this one number drives MTOM directly; it needs vendor cycle evidence at this duty cycle rather than a workaround.\n\nFindings: F0001 - nil field-length margin and no temperature/altitude sensitivity in the model (finding for the chief engineer if hot-and-high field performance is meant to be part of the requirement). F0002 - do not quote the service ceiling (12000 m solver cap, no power lapse) or the absolute endurance to the customer (~25% absolute uncertainty); also battery installation mass 0.0 kg and battery_bay_l = 0 (not checked) against 191.6 L of reported pack volume, which for a 4-seat airframe is a real risk to MTOM later and is outside my authority to fix.\n\nBudget: no budget lines are set on this state, so nothing is consumed or breached on my side; three change requests raised, at the stated maximum.",
+        "budget_status": "No budgets recorded on the baseline (budgets: {}), so I am within all budget lines by construction. Used 3 of a permitted 3 change requests, 1 research ticket, 2 findings.",
+        "change_requests": [
+         "CR0004",
+         "CR0005",
+         "CR0006"
+        ],
+        "findings": [
+         "F0001",
+         "F0002"
+        ],
+        "ok": true,
+        "run_id": "A9b60df69797c",
+        "turns": 11
+       },
+       {
+        "role": "certification",
+        "summary": "Review of S3a3e9e2b3ddb07fb (MOSAIC-LSA, 4-seat side-by-side, 200 km range target, objective min MTOM).\n\nCOMPLIANCE: All 13 kernel checks pass at the baseline point, and the category gates I care about are genuinely met: V_S0 51.99 KCAS vs the 61 KCAS stall limit, V_H 194.8 KCAS vs 250 KCAS, seats 4 = 4, take-off 486.6 m vs 500 m, landing 500.0 m vs 500.0 m, continuous ROC 5.81 m/s vs 3.0. No blocker: nothing the checks show is a real compliance failure, and the stability result is not an uncertifiable one \u2014 neutral point 0.5228 MAC, aft CG limit 0.4228 MAC for the 0.1 MAC minimum static margin, i.e. the tail volume coefficients (C_ht 0.7, C_vt 0.04, S_ht 2.51 m2, S_vt 1.15 m2, tail arm 4.15 m) leave a positive aft limit. So the baseline can pass a gate from my discipline.\n\nTHIN MARGINS RAISED AS CONCERNS (F0004-F0006) plus one info note (F0007):\n- Landing is an active zero-margin constraint: exactly 500.0 m and wing_loading_driver = \"landing\" with wing loading 89.36 kg/m2 equal to the landing limit 89.36. Take-off carries the empirical factor 1.5 (295.9 m roll \u2192 486.6 m) while the landing figure carries no comparable factor (199.3 m roll \u2192 500.0 m), and mu_brake 0.35 is a dry-runway value with dMTOM elasticity +0.18.\n- Endurance is required (target_endurance_h 1.5) but no kernel check covers it: endurance_vmp 1.497 h BOL and 1.055 h EOL, because size_at_eol drives the pack to exactly 200.0 km at EOL. Needs a chief-engineer ruling on whether 1.5 h is shown at EOL.\n- Pack accounting is partly switched off: battery_install_frac 0.0 gives zero installation mass for a 287.3 kg pack, battery_bay_l 0.0 means the computed 191.6 L is never checked against the 1.3 m nose bay shared with the motor, and the kernel has no forward-CG or trim check; the stability method itself labels the fuselage neutral-point shift and tail efficiency placeholders until researched.\n- Service ceiling 12000 m is the solver cap, not a demonstrated 3000 m ceiling (no power lapse modelled); V_S0 is insensitive to cl_max_clean and to every taper/t_c swept.\n\nMODEL-INTEGRITY ISSUE WITH BIGGEST OBJECTIVE LEVERAGE: pack_wh_kg 300 Wh/kg (pack level) coexists with regression_pack_wh_kg 170 Wh/kg used for the same physical quantity, and take-off already sits at 1.69/2.0 C and 508/600 W/kg (~85 % of both power limits). Sweep: at 240 Wh/kg MTOM 1067.5 \u2192 1265.2 kg (+18.5 %), at 200 \u2192 1552.3 kg, at 170 \u2192 infeasible. I opened research ticket T0002 rather than work around it; the assumption is not mine to edit.\n\nCHANGE REQUESTS (2 of my 3 allowed):\n- CR0007 improvement, aspect_ratio 8.33 \u2192 12: kernel-computed MTOM 1067.53 \u2192 1044.31 kg (-2.17 %), feasible_after true, no failed checks; V_S0 unchanged, take-off 487.2 m, landing still at 500 m, EOL range 200.0 km held, L/D 21.65 \u2192 24.02, endurance_vmp 1.497 \u2192 1.608 h. The AR sweep shows a real interior optimum (MTOM rises again to 1051 kg at 15 and 1111 kg at 20), so this is not bound exploitation, and with raymer_calibrated AR is meaningfully optimised.\n- CR0003 credibility, bounds narrowed to t_c [0.10, 0.16] and taper [0.45, 0.90]: computed effect MTOM unchanged at 1067.53 kg, feasible, no failed checks. The kernel credits thick wings and low taper with structural savings it never charges back in drag or maximum lift (taper 0.30 is worth ~2.6 kg of MTOM for free; t_c 0.13 \u2192 0.20 moves MTOM 0.24 kg and L/D only -0.05), so these are the gaps the post-board optimiser would exploit. Cost is zero at the current point.\n\nBUDGET LINES: the state carries no budgets (budgets = {}), so nothing is consumed against them. I used 2 of 3 change requests and 1 research ticket (T0002, open, on an assumption owned by propulsion_energy).",
+        "budget_status": "No budget lines are defined in the baseline (budgets = {}), so I am at zero against all of them. Used 2 of my 3 permitted change requests (CR0003 credibility, CR0007 improvement) and 1 research ticket (T0002 on assumptions.pack_wh_kg).",
+        "change_requests": [
+         "CR0003",
+         "CR0007"
+        ],
+        "findings": [
+         "F0004",
+         "F0005",
+         "F0006",
+         "F0007"
+        ],
+        "ok": true,
+        "run_id": "A550a4d2a7132",
+        "turns": 7
+       }
+      ],
+      "checker": {
+       "role": "checker",
+       "summary": "Checked all 15 change requests against my own sweeps (aspect_ratio, t_c, taper, wing_loading_kgm2), plus mission, stability, polar, constraint diagram and elasticity tables. Verdicts: 14 endorsed, 1 object.\\n\\nAR = 12 (CR0001/07/08/09/12) - endorsed. MTOM 1067.53 -> 1044.31 kg is an interior minimum (1050.4/10, 1044.3/12, 1045.0/13, 1047.5/14, 1056.7/16, 1111.0/20), so it is not the documented AR-bound exploit: OEW excl. battery rises 420.2 -> 432.7 kg, i.e. the class-II weight method charges the structure, and the gain comes from L/D_max 21.65 -> 24.02 cutting the energy-sized pack 287.3 -> 251.6 kg. Checks hold: V_S0 51.99 KCAS, take-off 487.2/500 m, EOL range 200.0 km, ROC 6.04 m/s. It must travel with an AR upper bound (CR0012/15) so the optimiser cannot run into the unpenalised AR>=16 region.\\n\\nPlanform bounds (CR0002/03/05/10/11/13/14) - endorsed; the exploits are real and I reproduced them: t_c 0.08->0.20 moves MTOM 0.08% and L/D 0.5% with V_S0 and take-off frozen (C_Lmax are thickness-independent ledger constants); taper 0.30 returns the LOWEST MTOM (1064.94) and the HIGHEST L/D (21.74), which is physically backwards and rests on pure structural credit. Boxes keep the baseline point inside and cost <3 kg.\\n\\nCR0004 (wing loading 85, upper bound 85) - endorsed. Verified: MTOM 1056.47, V_S0 50.71 KCAS, endurance 1.529 h, and it relieves the baseline's knife-edge landing condition. CR0006 (AR upper bound 11) - objected: its premise is that AR is unpenalised here, which is false with raymer_calibrated active, and a bound of 11 would exclude the endorsed optimum for a 1.6 kg difference; the genuine unmodelled item is span, which needs an explicit span limit instead.\\n\\nBaseline findings. BLOCKER F0009: EOL range is met with exactly 0% margin (200.0 vs 200.0 km) while the kernel's absolute range is only good to ~25% and the Velis cross-check overpredicts endurance by 26%; the pack is energy-sized onto the requirement, and every endorsed change holds it pinned at 200.0. CONCERNS: F0010 target_endurance_h = 1.5 is missed (1.497 h BOL, 1.055 h EOL) with no check and status \"ok\"; F0011 landing exactly at 500.0/500 m with landing as the design driver and no hot-day/wind/obstacle margin (cl_max_land elasticity +0.241 is the largest planform lever); F0012 pack_wh_kg = 300 Wh/kg drives MTOM with elasticity -0.632 yet the same weight method calibrates the reference fleet at regression_pack_wh_kg = 170 - an unreconciled 1.8x on the single most influential assumption; F0013 battery volume 191.6 L unchecked (battery_bay_l = 0) and battery installation mass = 0 kg; F0014 neutral point computed but no CG anywhere, tail sized by volume coefficients only, fuselage_np_shift and tail_efficiency self-described as placeholders - so CR0008's \"static margin preserved by construction\" is not verification. INFO F0015: service ceiling 12000 m is the solver cap, not a met requirement, and the 13 m of take-off margin sits inside the empirical takeoff_factor = 1.5 (roc elasticity +2.47). INFO F0016: the 15 requests reduce to three distinct changes with heavy multi-owner duplication - a drift signature; the board should apply one intersection (t_c [0.10,0.16], taper [0.45,0.80], AR [9,14] at AR = 12, wing loading <= 85) rather than the seven boxes in sequence.",
+       "verdicts": {
+        "CR0001": {
+         "verdict": "endorse",
+         "reason": "Reproduced by my own AR sweep (constraint mode, raymer_calibrated): MTOM 1067.53 -> 1044.31 kg at AR 12, an interior minimum (1050.4 at 10, 1045.0 at 13, 1047.5 at 14, 1056.7 at 16, 1111.0 at 20), so this is not the documented bound-exploitation artifact. The gain is paid for in structure: OEW excl. battery rises 420.17 -> 432.69 kg, i.e. the class-II weight method does respond to geometry as methods/kernel_limits.md requires. L/D_max 21.65 -> 24.02, pack 287.3 -> 251.6 kg, EOL range still exactly 200.0 km, V_S0 unchanged 51.99 KCAS, take-off 487.2 m vs 500, cont. ROC 6.04 m/s. Endorse provided an AR upper bound (CR0012/CR0015) travels with it."
+        },
+        "CR0002": {
+         "verdict": "endorse",
+         "reason": "Verified: t_c 0.08->0.20 moves MTOM only 1068.60 -> 1067.77 kg and L/D_max 21.71 -> 21.60 (-0.5%), and V_S0/take-off are frozen at 51.99 KCAS / 486.6 m across the whole range, because cl_max_clean/to/land are ledger constants independent of thickness. The Phase-1 result in the methods memory (t_c runs to 0.20) reproduces as an unprised exploit. Proposed box [0.09,0.17] contains the baseline 0.15 and is wide enough not to dictate the answer; cost ~0 kg."
+        },
+        "CR0003": {
+         "verdict": "endorse",
+         "reason": "Same gaps confirmed on my sweeps: taper 0.30 returns a LOWER MTOM (1064.94 kg) and a HIGHER L/D (21.74) than 0.50 (1067.53 / 21.65), which is physically backwards and rests only on structural credit, with V_S0 unchanged at 51.99 KCAS - no tip-stall model. t_c 0.13-0.20 flat to 0.24 kg. Bounds taper [0.45,0.9], t_c [0.10,0.16] keep the baseline point (0.5 / 0.15) inside and cost <3 kg. Legitimate credibility fix."
+        },
+        "CR0004": {
+         "verdict": "endorse",
+         "reason": "Checked by sweep: WL 85 -> MTOM 1056.47 (vs 1067.53), V_S0 50.71 KCAS, take-off 485.2 m, endurance_Vmp 1.5294 h (vs 1.4973, which misses the 1.5 h target), EOL range 200.0 km, cont. ROC 5.30 m/s vs the 3.0 limit. The stated reason is a real model feature, not a kernel error: the baseline sits with wing_loading_driver = landing and landing_15m = 500.0 m, i.e. exactly on the field-length requirement with zero margin, and the endurance shortfall is unflagged by any check. Capping the upper bound at 85 stops the optimiser returning to that knife edge. Bounds [50,85] still leave the optimiser free at the low end."
+        },
+        "CR0005": {
+         "verdict": "endorse",
+         "reason": "Sweep numbers in the rationale match mine exactly (t_c 0.20 -> MTOM 1067.77 with L/D down only 0.05; taper 0.30 -> 1064.94 with V_S0 frozen at 51.99). Both are the gaps recorded in methods/kernel_limits.md, so the mass relief is not earned. Narrowed box contains the baseline values and costs under 3 kg. Compatible with CR0002/CR0003/CR0010-14; the intersection of all endorsed boxes is buildable."
+        },
+        "CR0006": {
+         "verdict": "object",
+         "reason": "The premise does not hold on this baseline. The methods memory says AR is meaningfully optimised with the class-II weight methods, and raymer_calibrated is in use: my sweep shows OEW excl. battery climbing 420.2 -> 432.7 -> 444.2 kg as AR goes 8.33 -> 12 -> 14, and MTOM turning up above AR ~13 (1056.7 at 16, 1111.0 at 20). That is an interior optimum, not the free-bound artifact this CR assumes. An upper bound of 11 would also place the AR = 12 value endorsed in CR0001/07/08/09/12 outside the allowed box, for a difference of only ~1.6 kg. The genuine unmodelled risk (span, roll rate, tie-down) is better handled by an explicit span limit than by clipping AR below the model's optimum; CR0012/CR0015 bounds of 14 already remove the AR->20 exploit."
+        },
+        "CR0007": {
+         "verdict": "endorse",
+         "reason": "Same AR = 12 change, and every figure it claims is reproduced in my sweep: MTOM 1044.31 kg, L/D 24.02, endurance 1.608 h (recovers the 1.5 h target missed by the baseline), V_S0 51.99 KCAS vs 61, take-off 487.2 m vs 500, EOL range 200.0 km. Interior minimum, structure charged. Correct that MOSAIC-LSA sets no span limit, but a span record should be kept (see finding)."
+        },
+        "CR0008": {
+         "verdict": "endorse",
+         "reason": "The most complete statement of the AR case and it is honest about the limits: sweep matches mine point for point (1050.4 / 1045.9 / 1044.31 / 1045.0 / 1047.45 / 1111.0), it flags that roll rate and wing droop are not modelled, and it notes the flat basin 11-13 so a board preferring AR 11 loses only ~1.6 kg. Static margin is preserved because tail sizing follows volume coefficients (c_ht 0.7, c_vt 0.04) - note that this is by construction only, there is no independent trim check."
+        },
+        "CR0009": {
+         "verdict": "endorse",
+         "reason": "Propulsion's version of AR = 12; my sweep reproduces every figure (1067.53 -> 1044.31 kg, pack 287.3 -> 251.6 kg, L/D 21.65 -> 24.02, ROC 5.81 -> 6.04, take-off 486.6 -> 487.2 m, EOL range 200.0 km). Correctly notes the interior optimum, so it is not the documented AR upper-bound artifact. One caveat: as the pack lightens it approaches the power/C-rate sizing (battery_need specific_power/c_rate = 243.1 kg at baseline), which is why MTOM stops falling above AR ~13 - so the value should travel with an upper bound (CR0012/CR0015), not be left next to an open 20."
+        },
+        "CR0010": {
+         "verdict": "endorse",
+         "reason": "Verified: t_c sweep 0.08 -> 0.20 moves MTOM 1068.60 -> 1067.77 kg (0.08%), L/D_max 21.71 -> 21.60, and V_S0 and take-off distance do not move at all, because cl_max_clean/to/land are fixed ledger entries independent of thickness. Elasticity of MTOM to t_c is 0.0 and to ld_max only -0.006. This is exactly the gap in methods/kernel_limits.md; bounding at 0.16 costs 0 kg and keeps the baseline 0.15 inside."
+        },
+        "CR0011": {
+         "verdict": "endorse",
+         "reason": "Confirmed by sweep: taper 0.30 gives the lowest MTOM of the whole range (1064.94 kg) and the highest L/D (21.74) versus 1067.53/21.65 at 0.50, with V_S0 frozen at 51.99 KCAS - the model credits a highly tapered wing and charges nothing for it. Bounding to 0.45-0.85 costs under 0.1% MTOM and leaves the baseline 0.50 inside. Consistent with CR0002/03/05/13/14; the intersection of the endorsed boxes still admits t_c 0.15 and taper 0.50."
+        },
+        "CR0012": {
+         "verdict": "endorse",
+         "reason": "Best-posed of the AR requests: it takes the value at the interior minimum my sweep confirms (1044.31 kg at AR 12, 1056.7 at 16, 1111.0 at 20) and simultaneously closes the high-AR corner by bounding [9,14], so the gain cannot be extended into the region where the kernel stops charging structure and simply reports ok (at AR 20 EOL range reads 211.5 km, i.e. the pack has switched sizing driver and the model is at its limit). Note the lower bound 9 excludes the baseline 8.33, which is acceptable only because the AR value is being moved to 12 in the same change."
+        },
+        "CR0013": {
+         "verdict": "endorse",
+         "reason": "Sweep numbers match mine (t_c 0.08 -> 0.20: MTOM +0.02%, L/D -0.5%; taper 0.30 -> MTOM 1064.94 with V_S0 unchanged). Both exploits are the documented kernel gaps, so bounding them removes free mass the optimiser would bank. Box is around, not on, the baseline values and costs essentially nothing."
+        },
+        "CR0014": {
+         "verdict": "endorse",
+         "reason": "Correctly identifies the mechanism: oew_excl_battery falls 420.17 -> 419.82 kg going to t_c 0.20 while C_Lmax is taper- and thickness-independent by ledger construction, so the whole taper-0.30 credit (MTOM 1064.94) is structural relief with no aerodynamic payment. Bounds t_c [0.10,0.16], taper [0.45,0.80] contain the baseline point and are the tightest of the endorsed set; the taper upper bound 0.80 is still wide enough not to dictate a value."
+        },
+        "CR0015": {
+         "verdict": "endorse",
+         "reason": "Endorsed with one qualification. The evidence is right: MTOM rises steeply at low AR (my sweep: 1111 kg at 20 is the high end, and the low-AR region is where the memory flags the suspect Roskam corner) and the interior minimum at 12 is bracketed, so [8,14] removes the 15-16 m span wander at zero measured cost. But the claim that the kernel \"strongly penalises low AR\" is not shown in my sweep and should not be relied on to justify the lower bound; the bound is harmless either way since both 8.33 and the endorsed 12 sit inside."
+        }
+       },
+       "findings": [
+        "F0009",
+        "F0010",
+        "F0011",
+        "F0012",
+        "F0013",
+        "F0014",
+        "F0015",
+        "F0016"
+       ],
+       "ok": true,
+       "run_id": "Acf1e781c6c8f",
+       "turns": 9
+      },
+      "decisions": [
+       {
+        "change_request": "CR0006",
+        "proposer": "requirements_operations",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "aspect_ratio": [
+           5,
+           11
+          ]
+         }
+        },
+        "status": "rejected",
+        "reason": "checker objected: The premise does not hold on this baseline. The methods memory says AR is meaningfully optimised with the class-II weight methods, and raymer_calibrated is in use: my sweep shows OEW excl. battery climbing 420.2 -> 432.7 -> 444.2 kg as AR goes 8.33 -> 12 -> 14, and MTOM turning up above AR ~13 (1056.7 at 16, 1111.0 at 20). That is an interior optimum, not the free-bound artifact this CR assumes. An upper bound of 11 would also place the AR = 12 value endorsed in CR0001/07/08/09/12 outside the allowed box, for a difference of only ~1.6 kg. The genuine unmodelled risk (span, roll rate, tie-down) is better handled by an explicit span limit than by clipping AR below the model's optimum; CR0012/CR0015 bounds of 14 already remove the AR->20 exploit.",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0002",
+        "proposer": "structures_weights",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "t_c": [
+           0.09,
+           0.17
+          ],
+          "taper": [
+           0.4,
+           1.0
+          ]
+         }
+        },
+        "status": "accepted",
+        "reason": "credibility change endorsed by the checker",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0003",
+        "proposer": "certification",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "taper": [
+           0.45,
+           0.9
+          ],
+          "t_c": [
+           0.1,
+           0.16
+          ]
+         }
+        },
+        "status": "accepted",
+        "reason": "credibility change endorsed by the checker",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0005",
+        "proposer": "requirements_operations",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "t_c": [
+           0.1,
+           0.16
+          ],
+          "taper": [
+           0.45,
+           0.9
+          ]
+         }
+        },
+        "status": "accepted",
+        "reason": "credibility change endorsed by the checker",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0010",
+        "proposer": "propulsion_energy",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "t_c": [
+           0.1,
+           0.16
+          ]
+         }
+        },
+        "status": "accepted",
+        "reason": "credibility change endorsed by the checker",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0011",
+        "proposer": "propulsion_energy",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "taper": [
+           0.45,
+           0.85
+          ]
+         }
+        },
+        "status": "accepted",
+        "reason": "credibility change endorsed by the checker",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0013",
+        "proposer": "aerodynamics",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "t_c": [
+           0.1,
+           0.16
+          ],
+          "taper": [
+           0.45,
+           0.85
+          ]
+         }
+        },
+        "status": "accepted",
+        "reason": "credibility change endorsed by the checker",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0014",
+        "proposer": "flight_mechanics",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "t_c": [
+           0.1,
+           0.16
+          ],
+          "taper": [
+           0.45,
+           0.8
+          ]
+         }
+        },
+        "status": "accepted",
+        "reason": "credibility change endorsed by the checker",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0015",
+        "proposer": "structures_weights",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "aspect_ratio": [
+           8,
+           14
+          ]
+         }
+        },
+        "status": "accepted",
+        "reason": "credibility change endorsed by the checker",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0001",
+        "proposer": "structures_weights",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "aspect_ratio": 12
+         }
+        },
+        "status": "accepted",
+        "reason": "gain 2.17% with all checks passing",
+        "gain_pct": 2.174885058143284
+       },
+       {
+        "change_request": "CR0007",
+        "proposer": "certification",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "aspect_ratio": 12
+         }
+        },
+        "status": "rejected",
+        "reason": "gain -0.00% after earlier accepted changes is below the 0.1% threshold",
+        "gain_pct": 2.174885058143284
+       },
+       {
+        "change_request": "CR0008",
+        "proposer": "flight_mechanics",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "aspect_ratio": 12
+         }
+        },
+        "status": "rejected",
+        "reason": "gain -0.00% after earlier accepted changes is below the 0.1% threshold",
+        "gain_pct": 2.174885058143284
+       },
+       {
+        "change_request": "CR0009",
+        "proposer": "propulsion_energy",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "aspect_ratio": 12
+         }
+        },
+        "status": "rejected",
+        "reason": "gain -0.00% after earlier accepted changes is below the 0.1% threshold",
+        "gain_pct": 2.174885058143284
+       },
+       {
+        "change_request": "CR0012",
+        "proposer": "aerodynamics",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "aspect_ratio": 12
+         },
+         "bounds": {
+          "aspect_ratio": [
+           9,
+           14
+          ]
+         }
+        },
+        "status": "rejected",
+        "reason": "gain -0.00% after earlier accepted changes is below the 0.1% threshold",
+        "gain_pct": 2.174885058143284
+       },
+       {
+        "change_request": "CR0004",
+        "proposer": "requirements_operations",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "wing_loading_kgm2": 85
+         },
+         "bounds": {
+          "wing_loading_kgm2": [
+           50,
+           85
+          ]
+         }
+        },
+        "status": "accepted",
+        "reason": "gain 0.66% with all checks passing",
+        "gain_pct": 1.0360672752506845
+       }
+      ],
+      "state_after_board": "Se0a4ab19a55d0f10",
+      "optimiser": {
+       "improved": true,
+       "at_bounds": [
+        "taper",
+        "t_c"
+       ],
+       "values": {
+        "aspect_ratio": 11.916668,
+        "taper": 0.45,
+        "t_c": 0.16
+       }
+      },
+      "new_baseline": "Se93434bbda9ad97c",
+      "metric_after": 1036.710197,
+      "feasible_after": true,
+      "failed_after": [],
+      "blockers": [
+       {
+        "id": "F0009",
+        "raised_by": "checker",
+        "text": "The range requirement is met with exactly zero margin on a number the kernel cannot resolve. range_cruise_eol_km = 200.0 against target_range_km = 200.0; closure shows battery_driver = \"energy\" (287.3 kg from energy vs 243.1 kg from specific power/C-rate), i.e. the pack is sized to land precisely on the requirement. methods/kernel_limits.md states absolute range is good to roughly 25% and that the Velis Electro cross-check overpredicts endurance by 26%. A 0% EOL margin against a \u00b125%-class error bar means the baseline does not demonstrate 200 km at end of life; every endorsed AR change also holds EOL range pinned at exactly 200.0 km, so the objective is being traded while the binding requirement stays knife-edge. A design reserve on the EOL mission (or an explicit energy margin on pack sizing) should be applied before the optimiser runs."
+       }
+      ],
+      "findings": [
+       {
+        "id": "F0001",
+        "raised_by": "requirements_operations",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "Field-length margin in the baseline is nil. Landing distance over 15 m computes to exactly 500.0 m against s_ld50_max = 500 m (i.e. the solver closed the constraint at the limit, not inside it), and take-off over 15 m is 486.6 m against 500 m with the kernel's empirical 1.5 factor already applied to the take-off roll. Requirement says nothing about hot-and-high or a runway wet/contaminated, and the kernel models no power lapse with altitude and no temperature effect, so on a warm day at a sea-level strip the operator has no usable field margin at all. Change request CR0004 (wing loading 89.36 -> 85 kg/m2, upper bound narrowed to 85) buys that margin back and is also better on the objective (MTOM 1067.53 -> 1056.47 kg, V_S0 51.99 -> 50.71 KCAS, take-off 485.2 m, V_mp endurance 1.529 h which meets the 1.5 h target that the baseline narrowly misses at 1.497 h)."
+       },
+       {
+        "id": "F0002",
+        "raised_by": "requirements_operations",
+        "severity": "info",
+        "subject": "baseline",
+        "text": "Two checks in the baseline are not evidence of anything and I would not quote them to the customer: service ceiling reads 12000 m against a 3000 m requirement (the documented 12 km solver cap, with no power lapse modelled), and the endurance/range figures carry the documented ~25% absolute uncertainty while the pack is sized by the 300 Wh/kg assumption with no battery volume check (battery_bay_l = 0 means not checked, although the kernel reports 191.6 L of pack volume and a 0.0 kg battery installation mass). For a 4-seat aircraft those two omissions are the ones most likely to move MTOM later, and they are outside my authority to fix here."
+       },
+       {
+        "id": "F0003",
+        "raised_by": "propulsion_energy",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "Pack-level specific energy is inconsistent across the ledger and is the dominant MTOM driver. assumptions.pack_wh_kg = 300 Wh/kg (mine) vs assumptions.regression_pack_wh_kg = 170 Wh/kg (weights ledger) for the same aircraft class. The pack is energy-sized (287.3 kg needed for energy vs 243.1 kg for C-rate/specific power), so MTOM elasticity to this entry is -0.63 %/%: 300 -> 270 Wh/kg costs 7.5% MTOM, 300 -> 240 costs 18.5%, and 200 Wh/kg is marginal/infeasible. Research ticket T0002 is already open on this entry; I am not carrying 300 Wh/kg as reviewed until it is resolved. Compounding it: battery_install_frac = 0 (no enclosure/cooling/BMS mass credited) and battery_bay_l = 0 (volume not checked) even though the pack needs 191.6 L."
+       },
+       {
+        "id": "F0004",
+        "raised_by": "certification",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "Landing distance over 15 m is exactly at the requirement limit: landing_15m_m = 500.0 vs s_ld50_max_m = 500.0, and the kernel reports wing_loading_driver = \"landing\" with wing_loading 89.36 kg/m2 equal to ws_limits.landing 89.36. The field-length requirement is therefore an active, zero-margin constraint, not a pass with room. It is also asymmetric with take-off: take-off carries the empirical takeoff_factor = 1.5 (ground roll 295.9 m -> 486.6 m over 15 m) while the landing figure has no comparable factor applied (ground roll 199.3 m -> 500.0 m). Real-runway dispersion, a wet runway (mu_brake = 0.35 is a dry value and has a large elasticity: dMTOM/dmu_brake = +0.18) or any MTOM increase from the battery-energy question in T0002 will put this requirement outside the declared value. Certification view: needs a demonstrated landing demonstration margin before a gate."
+       },
+       {
+        "id": "F0005",
+        "raised_by": "certification",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "Endurance requirement is not demonstrated and is not covered by any kernel check. requirements.target_endurance_h = 1.5, but the kernel's check list contains no endurance check, and the computed values are endurance_vmp = 1.497 h (BOL, i.e. 0.2 % short) and endurance_vmp_eol = 1.055 h (EOL, 30 % short). Because size_at_eol is true and the closure drove range_cruise_eol_km to exactly 200.0 km, the pack is sized by EOL range and EOL endurance then falls well below the 1.5 h figure. My proposed AR = 12 change (CR0007) lifts endurance_vmp to 1.608 h at BOL, which would recover the BOL number only. The chief engineer should state whether 1.5 h is a certification requirement to be shown at EOL or a sizing reference."
+       },
+       {
+        "id": "F0006",
+        "raised_by": "certification",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "The pack mass and envelope accounting that the whole objective depends on is partly switched off. battery_install_frac = 0.0, so mass_kg.battery_installation = 0.0 - no tray, mounting, cooling, fire-containment or isolation mass is credited anywhere for a 287.3 kg / 86.2 kWh pack. battery_bay_l = 0.0 which the ledger labels \"0 = not checked\", so the computed battery_volume_l = 191.6 L is never compared with the 1.3 m nose bay that also holds the motor. Both quantities sit ahead of the spar: the stability tool returns an aft CG limit of 0.4228 MAC (neutral point 0.5228 MAC, static_margin_min 0.1) but the kernel models no forward CG limit and no trim check - its own method note says the fuselage neutral-point shift and tail efficiency are \"placeholders until researched\", and tail sizing is volume coefficients only. For a certification gate, a 4-seat, 2-row airframe carrying an unmodelled ~192 L, ~287 kg nose pack with a fixed 85 kg x 4 occupant definition has no evidence of a certified CG envelope."
+       },
+       {
+        "id": "F0007",
+        "raised_by": "certification",
+        "severity": "info",
+        "subject": "baseline",
+        "text": "Two kernel checks are not evidence of compliance and should not be read as such: (1) Service ceiling reports 12000.0 m against a 3000 m minimum - that is the solver cap described in methods/kernel_limits.md (no power lapse with altitude is modelled), so the ceiling requirement is effectively unverified; the supporting continuous-power climb figures are real (roc_sl_cont 5.81 m/s, climb to 1500 m at 5.70 m/s). (2) V_S0 51.99 KCAS and the stall limit 61 KCAS are insensitive to cl_max_clean (elasticity exactly 0.0) and identical (51.99) across every taper and t_c value swept, confirming the clean stall margin is carried by the landing-flap CL assumption, not by the wing geometry being chosen."
+       },
+       {
+        "id": "F0008",
+        "raised_by": "structures_weights",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "Two weight-side modelling gaps the optimiser can exploit. (1) span_m is completely inert in this configuration: sweeping it 9 -> 12 -> 16 -> 20 -> 25 m returns bit-identical MTOM (1067.5295 kg), because geometry_mode=constraint derives span from AR and the landing-driven wing area. Any hangar, spar-buckling or gear-height limit on span is therefore invisible to the kernel, and its bound [5, 25] is decorative. (2) Landing distance is reported at exactly the 500 m limit and the wing loading is declared landing-driven, yet cl_max_land carries a POSITIVE MTOM elasticity (+0.241 %/%, and +0.538 %/% on battery mass) while mu_brake is also positive (+0.181). In reality poorer landing flaps must lengthen the landing roll, not reduce MTOM, so I expect the optimiser could lower cl_max_land below the certified 2.0 value to gain mass through the wing-area driver. I have not exploited it and recommend the board treat any such move as a modelling artifact."
+       },
+       {
+        "id": "F0009",
+        "raised_by": "checker",
+        "severity": "blocker",
+        "subject": "baseline",
+        "text": "The range requirement is met with exactly zero margin on a number the kernel cannot resolve. range_cruise_eol_km = 200.0 against target_range_km = 200.0; closure shows battery_driver = \"energy\" (287.3 kg from energy vs 243.1 kg from specific power/C-rate), i.e. the pack is sized to land precisely on the requirement. methods/kernel_limits.md states absolute range is good to roughly 25% and that the Velis Electro cross-check overpredicts endurance by 26%. A 0% EOL margin against a \u00b125%-class error bar means the baseline does not demonstrate 200 km at end of life; every endorsed AR change also holds EOL range pinned at exactly 200.0 km, so the objective is being traded while the binding requirement stays knife-edge. A design reserve on the EOL mission (or an explicit energy margin on pack sizing) should be applied before the optimiser runs."
+       },
+       {
+        "id": "F0010",
+        "raised_by": "checker",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "A stated requirement is missed and no check exists to flag it. requirements.target_endurance_h = 1.5, but endurance_vmp_h = 1.497265 h (BOL) and endurance_vmp_eol_h = 1.055 h (EOL). The evaluate result reports status \"ok\" with 13 passing checks and zero messages, so the board is shown a baseline that satisfies every check while failing an entry in its own requirements block. Either an endurance check should be added to the kernel check list, or target_endurance_h should be declared informational - not left silently unenforced. (CR0004's wing-loading cap happens to fix the BOL case at 1.529 h, but by accident, not by check.)"
+       },
+       {
+        "id": "F0011",
+        "raised_by": "checker",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "Landing is the design driver and it sits exactly on its limit. landing_15m_m = 500.0 against s_ld50_max_m = 500.0 (check \"ok\", zero margin), design.wing_loading_driver = \"landing\", ws_limits landing 89.36 kg/m2 vs stall 123.01 - so wing area, span, V_S0 and hence the whole planform are set by the field-length requirement with no margin at all. The landing model carries no hot-day, no wind, no obstacle-margin and no pilot-technique allowance; it uses mu_brake = 0.35 (MTOM elasticity +0.181) and cl_max_land = 2.0 (MTOM elasticity +0.241, the largest single lever in the planform block) with a single fixed flap C_Lmax and no high-lift system defined anywhere in the architecture. A certified 4-seat aircraft cannot be signed off at 100.0% of landing field length."
+       },
+       {
+        "id": "F0012",
+        "raised_by": "checker",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "The result is driven by one battery assumption whose two ledger entries disagree. pack_wh_kg = 300 Wh/kg (owner propulsion_energy) has the largest elasticity in the set: MTOM -0.632, battery -1.549 - a 1% change in it moves MTOM 0.63% (~6.7 kg), and dod/soh_eol/eta_battery/eta_inverter/eta_motor/eta_wiring all carry the same -0.625/-1.53 signature, so four of the five biggest levers are the pack, not the airframe. Meanwhile the same weight method uses regression_pack_wh_kg = 170 Wh/kg to estimate rival aircraft battery masses for the raymer_calibrated calibration. 300 Wh/kg at pack level (not cell) for a certified LSA pack is optimistic and is inconsistent by 1.8x with the value used to calibrate structure against the reference fleet. No sensitivity or margin on this number is recorded anywhere."
+       },
+       {
+        "id": "F0013",
+        "raised_by": "checker",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "Pack volume and installation are unchecked while the pack is very large. battery_volume_l = 191.6 L, yet assumptions.battery_bay_l = 0 (\"0 = not checked\") and assumptions.battery_install_frac = 0 (battery_installation mass = 0.0 kg in the breakdown). The architecture puts the motor and the bay in a nose_len_m = 1.3 m nose, with fuselage mass already credited by kc_fus. So 192 litres of packaging plus its enclosure, cooling and crash structure cost the model nothing, and the endorsed AR = 12 change reduces the pack to 168 L - still nothing checked. Sizing on MTOM with zero penalty for pack volume invites a design that cannot be built. Set a bay volume and an installation fraction, or state that volume is not a constraint for this baseline."
+       },
+       {
+        "id": "F0014",
+        "raised_by": "checker",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "Static stability is asserted, not checked, on placeholder methods. The stability tool reports neutral_point 0.5228 MAC and aft_cg_limit 0.4228 MAC, but there is no CG position anywhere in the state and the method string itself says the fuselage shift (stability.fuselage_np_shift = 0.05) and tail_efficiency = 0.9 come \"from the ledger (placeholders until researched)\". Tail sizing is by volume coefficients only (c_ht 0.7, c_vt 0.04 - c_vt has elasticity 0.0 on MTOM, i.e. the vertical tail is free), which matches the documented gap \"tail sizing uses volume coefficients only; no stability or trim check\". This matters for the endorsed AR change: CR0008 claims static margin is \"preserved by construction at the new MAC\", which is true only in the sense that the tail is resized by coefficient - trim drag and tail volume consequences of AR 12 / MAC 1.24 m are not charged. Do not treat the stability output as verification."
+       },
+       {
+        "id": "F0015",
+        "raised_by": "checker",
+        "severity": "info",
+        "subject": "baseline",
+        "text": "Two check \"passes\" are artifacts and should not be reported as margin. (1) Service ceiling reads 12000.0 m against a 3000 m minimum - that is the solver cap, and methods/kernel_limits.md states the kernel has no power lapse with altitude, so the ceiling requirement is unverified, not met. (2) Take-off is the power driver (pw_required takeoff 115.1 W/kg vs cruise 39.2) and takeoff_15m = 486.6 m vs 500 m rests on the empirical takeoff_factor = 1.5, which has MTOM elasticity +0.287 and roc_sl_cont elasticity +2.468 - i.e. the installed power, the ROC margin and the take-off margin are all set largely by one unvalidated correction factor. The 26 m of take-off margin is inside that factor's uncertainty."
+       },
+       {
+        "id": "F0016",
+        "raised_by": "checker",
+        "severity": "info",
+        "subject": "baseline",
+        "text": "Board-hygiene, and one dissent. (a) The 15 open requests collapse into three distinct changes: AR = 12 (CR0001/07/08/09/12, identical computed effect), narrow t_c and/or taper (CR0002/03/05/10/11/13/14 - seven requests from five owners on the same two variables), and the AR upper bound (CR0006/12/15). Five specialists converging on the same number with the same rationale is the drift pattern this check exists to catch; I re-derived each one from my own sweeps rather than accepting the shared text, and the substance holds. The board must apply one intersection of the planform boxes, not each box in turn: my endorsed set resolves to t_c [0.10,0.16], taper [0.45,0.80], AR [9,14] with AR = 12 and (via CR0004) wing_loading capped at 85 kg/m2. (b) Dissent: CR0006 objects to AR = 12 on the grounds that the gain comes from an unpenalised high-AR exploit. That is wrong here - raymer_calibrated is active and OEW excl. battery demonstrably rises 420.2 -> 432.7 -> 444.2 kg across AR 8.33 -> 12 -> 14, with MTOM turning up above 13. The real unmodelled consequence of AR 12 is span (~11.8 m), which the kernel has no check for; that argues for an explicit span bound, not for clipping AR below the model's own optimum."
+       }
+      ]
+     }
+    ],
+    "converged": false,
+    "metric": 1036.710197,
+    "feasible": true,
+    "failed_checks": [],
+    "summary": {
+     "mtom_kg": 1036.710197,
+     "oew_excl_battery_kg": 429.277909,
+     "payload_kg": 360.0,
+     "battery_kg": 247.424957,
+     "battery_kwh": 74.227487,
+     "battery_mass_frac": 0.238664,
+     "empty_frac_incl_battery": 0.652741,
+     "wing_area_m2": 12.196591,
+     "span_m": 12.055817,
+     "aspect_ratio": 11.916668,
+     "wing_loading_kgm2": 85.0,
+     "installed_power_kw": 114.35177,
+     "power_loading_wkg": 110.302542,
+     "cd0": 0.011369,
+     "oswald_e": 0.708066,
+     "ld_max": 24.14306,
+     "range_cruise_km": 278.821799,
+     "range_cruise_eol_km": 200.0,
+     "endurance_vmp_h": 1.646478,
+     "vs0_kcas": 50.706513,
+     "takeoff_15m_m": 485.765171,
+     "roc_sl_cont_ms": 5.504314
+    },
+    "status": "ok",
+    "variables": {
+     "aspect_ratio": {
+      "hi": 14,
+      "lo": 8,
+      "value": 11.916668
+     },
+     "t_c": {
+      "hi": 0.16,
+      "lo": 0.1,
+      "value": 0.16
+     },
+     "taper": {
+      "hi": 0.8,
+      "lo": 0.45,
+      "value": 0.45
+     }
+    },
+    "open_blockers": [
+     {
+      "id": "F0009",
+      "raised_by": "checker",
+      "text": "The range requirement is met with exactly zero margin on a number the kernel cannot resolve. range_cruise_eol_km = 200.0 against target_range_km = 200.0; closure shows battery_driver = \"energy\" (287.3 kg from energy vs 243.1 kg from specific power/C-rate), i.e. the pack is sized to land precisely on the requirement. methods/kernel_limits.md states absolute range is good to roughly 25% and that the Velis Electro cross-check overpredicts endurance by 26%. A 0% EOL margin against a \u00b125%-class error bar means the baseline does not demonstrate 200 km at end of life; every endorsed AR change also holds EOL range pinned at exactly 200.0 km, so the objective is being traded while the binding requirement stays knife-edge. A design reserve on the EOL mission (or an explicit energy margin on pack sizing) should be applied before the optimiser runs."
+     }
+    ],
+    "usage": {
+     "input_tokens": 1082692,
+     "output_tokens": 175366,
+     "cost": 0.124693212,
+     "agent_runs": 7
+    },
+    "gate_ready": false,
+    "date": "2026-11-16"
+   },
+   "risk": {
+    "open_blockers": 1,
+    "concerns": 11,
+    "variables_on_bounds": 2,
+    "score": 25
+   }
+  },
+  {
+   "concept": "fixed gear",
+   "architecture": {
+    "gear": "fixed"
+   },
+   "report": {
+    "start_state_id": "Sefe53ff934c2a89e",
+    "final_state_id": "S5abac3fb7f6ec122",
+    "objective": {
+     "constraints": [],
+     "kernel_checks": true,
+     "metric": "summary.mtom_kg",
+     "sense": "min"
+    },
+    "loops": [
+     {
+      "loop": 1,
+      "baseline": "Sefe53ff934c2a89e",
+      "metric_before": 1260.340206,
+      "feasible_before": true,
+      "budgets": [
+       {
+        "line": "structures_weights.mass_kg",
+        "target": 379.577151,
+        "actual": 379.577151,
+        "change_pct": 0.0
+       },
+       {
+        "line": "propulsion_energy.mass_kg",
+        "target": 520.749275,
+        "actual": 520.749275,
+        "change_pct": 0.0
+       },
+       {
+        "line": "aerodynamics.cd0",
+        "target": 0.019108,
+        "actual": 0.019108,
+        "change_pct": 0.0
+       },
+       {
+        "line": "aerodynamics.ld_max",
+        "target": 16.564782,
+        "actual": 16.564782,
+        "change_pct": 0.0
+       },
+       {
+        "line": "propulsion_energy.installed_power_kw",
+        "target": 161.458374,
+        "actual": 161.458374,
+        "change_pct": 0.0
+       },
+       {
+        "line": "propulsion_energy.battery_kwh",
+        "target": 129.152726,
+        "actual": 129.152726,
+        "change_pct": 0.0
+       },
+       {
+        "line": "integrator.mtom_kg",
+        "target": 1260.340206,
+        "actual": 1260.340206,
+        "change_pct": 0.0
+       }
+      ],
+      "reviews": [
+       {
+        "role": "aerodynamics",
+        "summary": "Reviewed the drag polar, drag build-up, high-lift assumptions and planform of baseline Sefe53ff934c2a89e.\n\n**Where drag comes from (sound).** CD0 = 0.0191 from the Risen-calibrated build-up; of it 0.0085 (45%) is the fixed gear (gear_dq 0.12 m2), 0.0048 wing, 0.0040 fuselage. L/D_max = 16.6 at MTOM 1260.3 kg. Given a fixed gear and MOSAIC-LSA field limits this build-up is reasonable and the calibration factor (k_cd0 = 0.826) is doing real work. I found no problem with the laminar fractions: they are low-leverage (MTOM elasticities of lam_frac_wing/fus/tail are 0.006/0.001/0.001), so I raised nothing there.\n\n**Two change requests raised (2 of my 3).**\n\n1. CR0021 - credibility, planform bounds. Sweeps show the kernel charges almost nothing for shapes a real wing pays for. t_c falls monotonically to its 0.20 upper bound (1260.34 -> 1259.07 kg) with only 0.04 of L/D lost, so a 20%-thick section is credited as free, and the 0.35 laminar-wing fraction is not credible on such a section; taper MTOM is lowest at the 0.30 bound (1257.51 kg) with no tip-stall or spanwise-loss model - exactly the gap recorded in methods/kernel_limits.md. Both gradients point at the bounds, so the numeric optimiser will run there for a ~0.2% mass gain. Narrowed to t_c 0.12-0.16 and taper 0.45-1.0 (cost ~0.03% MTOM at the baseline point), and capped aspect ratio at 16 since MTOM is already rising past AR 13. Computed effect on the baseline point: no change, all checks feasible.\n\n2. CR0022 - improvement, aspect ratio 8.33 -> 12. Kernel-computed effect: MTOM 1260.34 -> 1225.05 kg (-2.8%), feasible, no failed checks. The gain is physical: L/D_max 16.56 -> 18.38, and because the pack is energy-driven (battery need: energy 430.5 kg vs C-rate 304.1 kg) the cruise-energy cut shrinks the battery 430.5 -> 382.1 kg faster than Raymer's bending term grows the wing (OEW excl. battery only 469.8 -> 483.0 kg). I chose 12 rather than the 13 sweep minimum to keep span near 13 m and leave realism margin on ground handling and aileron flutter; it still captures ~90% of the reduction. Take-off stays at 488.2 m against 500 m, continuous ROC improves 5.98 -> 6.24 m/s.\n\n**One thing I could not raise, flagged instead.** The wing is sized by the landing field length (wing_loading_driver = \"landing\") and the landing check reads exactly 500.0 m against a 500 m limit - zero margin, saturating on the assumed cl_max_land = 2.0, which is the largest aerodynamic lever on the objective (MTOM elasticity +0.31; sweep 1.8 -> 1229.7 kg, 2.0 -> 1260.3, 2.2 -> 1310.9). A well-executed landing flap on a 35%-laminar section at 1-1.5e6 chord Reynolds is what that number presumes, and the kernel cannot validate high-lift (no tip-stall or flap-realisation model). My credibility change requesting the conservative 1.8 was rejected by the kernel (no reviewed version 1 of that ledger entry exists yet), and the research ticket asking for the evidence (T0006) is already open. Consequence for the board: **the optimiser must not be allowed to push cl_max_land or cl_max_to up** - the sweep shows MTOM rises with cl_max_land (the field-length constraint binds), but raising cl_max_to lowers MTOM (-0.28 elasticity) and would let the optimiser buy mass with take-off lift it cannot demonstrate; the take-off sweep also goes infeasible at 1.5. If T0006 returns evidence for 1.7-1.9, taking cl_max_land to 1.8 gives a larger, landing-limited wing that meets 500 m with a demonstrable high-lift system and moves L/D_max to 16.98 with ROC still 4.89 m/s against the 3.0 m/s floor.\n\n**Budget lines.** No budgets were declared for me in the state; my discipline's constraints are all met after the changes - stall V_S0 52.0 KCAS against the 61.0 limit, take-off 488 m and landing 500 m against 500 m, continuous ROC 6.24 m/s against 3.0, cruise 216 km/h reachable, and the range objective closes at 200 km end of life.",
+        "budget_status": "No budget lines were specified in the baseline state. All flight-mechanics and field-performance checks pass after CR0021 and CR0022 (take-off 488.2 m / 500 m, landing 500.0 m / 500 m - note zero margin, V_S0 52.0 KCAS / 61.0, continuous ROC 6.24 m/s / 3.0). I used 2 of my 3 change requests; the third (cl_max_land 2.0 -> 1.8 as credibility) was rejected by the kernel for lack of a reviewed ledger version and is covered by open ticket T0006.",
+        "change_requests": [
+         "CR0021",
+         "CR0022"
+        ],
+        "findings": [],
+        "ok": true,
+        "run_id": "Aa59ac0703430",
+        "turns": 11
+       },
+       {
+        "role": "structures_weights",
+        "summary": "Structures and weights review of baseline Sefe53ff934c2a89e.\n\n**What the mass breakdown says.** OEW excl. battery = 469.8 kg on a 1260.3 kg MTOM, with battery 430.5 kg (34.2 % of MTOM) \u2014 that battery fraction is enormous for an LSA and it means almost every structural lever is second-order to the energy case. Within the structure: wing 108.5, fuselage 87.2, main gear 73.0 + nose gear 16.5 (89.5 gear total), e-powertrain 64.6, prop 25.7, furnishings/seats 31.1, tails 17.4. Gear at 7.1 % of MTOM and 19 % of OEW-excl-battery is high but explicable (fixed gear, 0.6 m struts, N_z 5.7 / N_l 4.5, retract_gear_factor 1.2 applied to a fixed layout); the calibration k_struct = 0.965 against Risen's 190 kg structure is sane, and empty_frac 0.714 is plausible for a 4-seat electric. Nothing in the breakdown looks physically wrong except the battery installation line (below).\n\n**Planform buildability.** The baseline's AR 8.33 / S 14.1 m2 / b 10.84 m, taper 0.5, t_c 0.15 is a completely conventional, buildable wing. I checked whether the kernel would reward something unbuildable: it does not, here. Sweeping AR shows a genuine interior optimum \u2014 MTOM 1260.3 at 8.33, 1225.0 at 12, 1224.7 at 13, 1273.6 at 20, with OEW rising monotonically (469.8 \u2192 550.3 kg) so the wing-mass penalty is real in raymer_calibrated. So this is not the `electric_regression` gap where AR runs free to 20.\n\n**Change requests raised (3).**\n1. CR0016 (improvement): aspect_ratio 8.33 \u2192 12. Kernel: MTOM 1260.34 \u2192 1225.05 kg, \u22122.8 %, feasible, no failed checks. AR 12 is the low end of the plateau, so we take the gain without chasing the flat 12\u201313 minimum into long, floppy, span-constrained territory. Landing distance and V_S0 are unchanged (still wing-loading/landing-driven at 89.36 kg/m2, V_S0 52.0 KCAS vs 61 limit).\n2. CR0018 (credibility): narrow t_c to [0.10, 0.18] and taper to [0.45, 0.85]. The known-gaps note says the optimiser runs both to their bounds because the kernel credits thick/tapered wings with structural mass it doesn't charge drag or lift for; my sweeps confirm the direction (t_c 0.08\u21920.20 gains 7.3 kg; taper 1.0\u21920.30 gains 2.8 kg) but the magnitude is small, so containing the exploit costs under 3 kg while preventing a 290 mm root and a 0.65 m tip chord at AR 12. Cost to the objective: 0.0 % as computed (baseline value is inside the new bounds).\n3. CR0019 (credibility): battery_install_frac 0 \u2192 0.06 to charge pack tray/containment/thermal/HV mass. **This returned a computed effect of exactly zero** \u2014 see finding F0017.\n\n**Finding F0017 (concern).** `battery_install_frac` appears inert under raymer_calibrated: mass_kg.battery_installation stays 0.0 and MTOM does not move. The missing installation structure therefore cannot be closed with a ledger value; it is a kernel gap. Compounding it, the aggressive systems calibration (k_sys = 0.4576, raw 98.3 kg \u2192 45.0 kg) is likely absorbing that mass invisibly, so ref_systems_kg = 45.0 should be treated as unvalidated for an aircraft carrying a 430 kg pack. Flagged for the kernel owner rather than worked around.\n\n**Budget lines:** none were set in the state (`budgets` empty); I am not over any budget. No change request of mine failed or infeasibilited a check.",
+        "budget_status": "No budget lines were defined in the baseline state (budgets: {}), so there is nothing to be against; all three change requests are within scope and the one improvement is feasible with no failed checks.",
+        "change_requests": [
+         "CR0016",
+         "CR0018",
+         "CR0019"
+        ],
+        "findings": [
+         "F0017"
+        ],
+        "ok": true,
+        "run_id": "A80a75fe843d5",
+        "turns": 11
+       },
+       {
+        "role": "propulsion_energy",
+        "summary": "Propulsion/energy review of Sefe53ff934c2a89e.\n\nWhat sizes the pack (verified, not assumed):\n- Driver is ENERGY, not power. closure.battery_need_kg: energy 430.5 kg vs specific_power 304.1 kg and c_rate 304.1 kg. Sizing case is the range-at-end-of-life check (range_cruise_eol_km = 200.0 exactly, i.e. zero margin) with soh_eol 0.8 and dod 0.9: 129.2 kWh nominal -> 93.0 kWh usable at EOL.\n- Power margin is healthy, so C-rate is not a lever here: take-off C-rate 1.41 of the 2.0 limit, pack 424 W/kg of 600. A sweep of c_rate_max 1.5 vs 2.0 left every summary output unchanged \u2014 consistent with energy sizing.\n- Installed power 161.5 kW is set by TAKE-OFF (pw_required_wkg: takeoff 122.0, climb 83.2, cruise 53.8, ceiling 51.7) and take-off over 15 m is 487.8 m against the 500 m limit, so power and the field-length check are coupled through the same constraint. ROC 5.98 m/s vs 3.0 required and cruise reachable at continuous power \u2014 no cont_power_frac 0.867 / mission.climb_power_frac 0.867 inconsistency found.\n- Efficiency chain is internally consistent: eta_elec 0.8848 = wiring 0.99 x inverter 0.98 x motor 0.95 x battery 0.96; cruise overall 0.7079 with eta_prop_cruise 0.80, climb 0.75.\n\nChange requests raised (2):\n1. CR0017 credibility \u2014 narrowed aspect_ratio to [6, 11], t_c to [0.08, 0.16], taper to [0.45, 1]. Kernel effect on MTOM: none (baseline values all inside the new bounds). This closes the three documented optimiser exploits: t_c -> 0.20 and taper -> 0.30 for unpenalised structural credit, and AR -> 20 (span ~17 m) with no propeller-tip-clearance or undercarriage geometry check, which is exactly where my prop_diameter 1.75 m and nose/main gear lengths 0.5/0.6 m would bite. AR was allowed up to 11 because the sweep shows a real energy benefit there (MTOM 1228 kg at AR 11).\n2. CR0020 credibility \u2014 battery_install_frac 0 -> 0.08. A zero installation mass means the pack's enclosure, cooling and HV busbar are free, so the optimiser trades pack mass 1:1. The sweep shows the true cost of this term (MTOM 1346.6 kg at 8%, +6.8%); the kernel reported no metric change for the CR itself.\n\nWeakness flagged, not worked around: pack_wh_kg = 300 Wh/kg at pack level is the highest-leverage number in my chain (elasticity MTOM -0.81, battery mass -1.57; at 250 Wh/kg MTOM becomes 1496 kg, at 200 -> 2035 kg), and the same ledger credits only 170 Wh/kg in regression_pack_wh_kg when inferring unpublished battery masses. Research ticket on this assumption is already open (T0002), so I did not duplicate it.\n\nAlso noted as a finding rather than a change: battery_bay_l = 0 (\"not checked\") while the design needs 287 L; any non-zero bay volume I tried (180/240/287 L) returns infeasible, so the volume check cannot be enabled at this energy level and 300 Wh/kg is being shielded by a disabled constraint.",
+        "budget_status": "No numeric budgets were set in the state (budgets: {}). My two credibility change requests were sized so that the baseline stays feasible: CR0017 costs nothing on MTOM, CR0020 accepts the +6.8% MTOM that the kernel already attributes to a real 8% installation mass. Installed power 161.5 kW and pack 129.2 kWh / 430.5 kg remain within c_rate_max 2.0 (used 1.41) and pack_w_kg_max 600 (used 424), with all kernel checks passing.",
+        "change_requests": [
+         "CR0017",
+         "CR0020"
+        ],
+        "findings": [],
+        "ok": true,
+        "run_id": "A8d2d8cbcda13",
+        "turns": 9
+       },
+       {
+        "role": "flight_mechanics",
+        "summary": "Reviewed Sefe53ff934c2a89e for trim/stability/point performance. Baseline: MTOM 1260.3 kg, S 14.10 m2 (WS 89.4 kg/m2, driver = landing), installed 161.5 kW (driver = take-off), V_S0 51.99 KCAS (limit 61), TOU 487.8/500 m, landing exactly 500.0/500 m, ROC_cont 5.98 m/s (limit 3), ceiling check meaningless (12 km solver cap, no power lapse).\n\nStability is sound and low-leverage: c_ht 0.7 / c_vt 0.04 give S_ht 3.09 m2, S_vt 1.42 m2 at a 4.31 m tail arm; neutral point 0.523 MAC, aft CG limit 0.423 MAC for 10 % minimum static margin \u2014 plausible numbers, no tail left stranded by a planform change. Note the kernel sizes tails by volume only and does not model CG, so the aft CG limit is computed but never enforced against a loading schedule; I left tail volumes alone (MTOM elasticity to c_ht is only +0.006, so there is nothing to win and no risk to trade).\n\nRaised 2 change requests (of 3 allowed):\n1. CR0026 improvement \u2014 aspect_ratio 8.33 -> 12. Kernel: MTOM 1260.3 -> 1225.0 kg (-2.80 %), feasible, no failed checks; L/D 16.56 -> 18.38, ROC 5.98 -> 6.24 m/s, TOU 487.8 -> 488.2 m, endurance 1.76 -> 1.94 h, EOL range held at 200 km. Sweep shows a clean interior optimum (1224.7 at 13, rising to 1273.6 at 20) with raymer_calibrated penalising AR properly, so this is the optimiser's own destination \u2014 taken explicitly and stopped short of 13 to limit span.\n2. CR0028 credibility \u2014 bounds t_c [0.08,0.20] -> [0.09,0.16], taper [0.3,1.0] -> [0.6,0.95], value taper 0.7. Kernel cost only -0.011 % MTOM. Closes the two known exploitation paths from kernel_limits.md: t_c 0.20 is credited with mass savings at no drag/C_Lmax penalty (sweep: only 0.6 % MTOM and 0.1 L/D across the whole range; C_Lmax and the 0.35 laminar fraction are thickness-independent), and taper 0.30 is slightly cheaper because tip stall is not modelled \u2014 unacceptable for a trainer-class LSA stall at AR 12.\n\nTwo findings and one ticket. F0021: variables.oew_override_kg is an unguarded exploit \u2014 at 50 kg the kernel returns status \"ok\" with all checks passing and MTOM 706.6 kg for a 4-seat LSA (build-up is 469.8 kg), and V_S0 does not catch it because wing loading is re-solved. I tried a credibility change pinning its bounds to [0,0]; the tool rejects lo<hi, so this needs a plausibility gate in the kernel, not a bound. F0022: landing binds exactly at 500.0 m and take-off has 2.5 % margin, so both distance checks are owned entirely by two unverified empirical assumptions \u2014 takeoff_factor 1.5 (MTOM elasticity +0.34) and cl_max_land 2.0 (MTOM +0.31; 1.8 -> 1229.7 kg, 2.2 -> 1310.9 kg). Opened T0007 on takeoff_factor; a ticket on cl_max_land was already open (T0006), so I did not duplicate it.\n\nBudget lines: none assigned to me (budgets empty). No check fails before or after my accepted changes; read absolute range/endurance with the kernel's stated ~25 % caution and treat the ceiling figure as artefactual.",
+        "budget_status": "No budget lines were set for me in the state. Change-request allowance used 2 of 3; turns used fully, review closed on schedule. Both accepted changes leave every kernel check passing (feasible_after true, failed_checks empty).",
+        "change_requests": [
+         "CR0026",
+         "CR0028"
+        ],
+        "findings": [
+         "F0021",
+         "F0022"
+        ],
+        "ok": true,
+        "run_id": "A4a8418fee563",
+        "turns": 13
+       },
+       {
+        "role": "requirements_operations",
+        "summary": "Reviewed Sefe53ff934c2a89e from the requirements/operations side. The mission closes: range_cruise_eol_km = 200.0 exactly against the 200 km requirement, payload = 360 kg (4 x 85 kg occupants + 4 x 5 kg baggage, met exactly), ROC 5.98 m/s vs 3.0 required, V_H 165.6 KCAS vs 250 limit, stall 52.0 KCAS vs 61 limit, take-off over 15 m 487.8 m vs 500 m. Battery is energy-driven (430.5 kg, 34.2% of MTOM), not C-rate driven, so this is a range machine, not a power machine.\n\nChange requests raised (2, both computed by the kernel, neither I claimed):\n- CR0025 (improvement): wing_loading_kgm2 = 80 with bounds narrowed to [70, 89]. Effect: MTOM 1260.34 -> 1228.61 kg (-2.52%), feasible, no failed checks. Rationale is operational: the baseline sits exactly on the landing field-length requirement (500.0 m vs 500.0 m limit, wing_loading_driver = \"landing\") with zero margin, and the kernel's empirical 1.5 factor is applied to take-off only. Slightly larger wing is lighter in the closed solution, lowers V_S0 to 49.2 KCAS, keeps take-off at 484.6 m, and raises endurance at V_mp from 1.757 to 1.865 h.\n- CR0027 (credibility): bounds narrowed to t_c [0.12, 0.16] and taper [0.45, 0.85]. Effect on metric: zero (MTOM unchanged at 1260.34), feasible. My sweeps show these variables are worth only ~0.2-0.3% MTOM each way in the region the kernel does not model honestly (no drag/C_Lmax penalty for thick wings, tip stall not modelled), so the optimiser would take a free-looking 0.3% for a wing a 4-seat side-by-side LSA cannot certify. Cheap insurance.\n\nFindings recorded:\n- F0019 (concern): the 1.5 h endurance requirement appears in requirements but in no kernel check; the only energy check is the 200 km range. Baseline endurance_vmp_eol_h = 1.265 h vs 1.5 h, so it is missed at EOL. Chief engineer must confirm whether 200 km-at-EOL governs or endurance must be added to the checked set.\n- F0020 (concern): category is \"MOSAIC-LSA\" but no MTOM ceiling exists in requirements or checks (only the 3000 kg solver bound). Baseline 1260.3 kg; CR0025 lands at 1228.6 kg. The applicable limit should be stated so it is a constraint rather than an inference.\n\nOther operational notes, not raised as changes: take-off margin is thin (12 m, 2.4%) at sea level ISA and the kernel has no power lapse with altitude, so hot-day/high-density-altitude performance and the 12,000 m \"service ceiling\" reading should not be believed; a real hot-and-high check is needed before committing. Battery volume is 287 L with battery_bay_l = 0 (volume not checked) and battery_install_frac = 0 (installation mass free) - both flagged to propulsion_energy; note that pack_wh_kg = 300 Wh/kg already has an open research ticket (T0002) and is inconsistent with regression_pack_wh_kg = 170 Wh/kg used in the weight calibration. I attempted to open that ticket and it was already open. On aspect ratio I deliberately raised nothing: with raymer_calibrated the sweep responds honestly (MTOM 1430.6 at AR 5, minimum ~1224.7 at AR 13, rising to 1273.6 at AR 20), so there is no exploitation gap and the post-board optimiser can be trusted there - though I note AR ~12 implies ~14 m span, which is a hangar-gate question for an LSA.\n\nBudgets: none assigned in the baseline, so no budget line is exceeded; the two change requests are within my authority and cost 0-2.5% on the objective metric.",
+        "budget_status": "No budgets are defined in the baseline (budgets: {}), so nothing is over or at limit. 2 of my at-most-3 change requests used (CR0025 improvement, CR0027 credibility), 2 findings raised (F0019, F0020), 1 research ticket attempted and found already open (T0002 on assumptions.pack_wh_kg).",
+        "change_requests": [
+         "CR0025",
+         "CR0027"
+        ],
+        "findings": [
+         "F0019",
+         "F0020"
+        ],
+        "ok": true,
+        "run_id": "A39fc598e651e",
+        "turns": 10
+       },
+       {
+        "role": "certification",
+        "summary": "**Discipline view: certification compliance (MOSAIC-LSA basis).**\n\n**What passes.** Against the checks the kernel actually runs, the baseline is clean: seats 4/4, V_S0 51.99 vs 61.0 KCAS, V_H 165.6 vs 250 KCAS, continuous ROC 5.98 vs 3.0 m/s, cruise reachable at continuous power, ceiling requirement met, and the EOL range case closes at exactly the 200 km requirement. Take-off over 15 m is 487.8 m vs 500 m.\n\n**Blocker raised (F0018).** No check exists anywhere in the check list on maximum certifying mass, so the category mass line never closes \u2014 and MTOM is 1260.3 kg, against a light-sport category cap of the order of 989 kg (legacy 600 kg). With min-MTOM as the objective and only stall/V_H/seat checks present, nothing punishes a heavier aircraft, so this is the line the downstream optimiser will silently cross. I am not claiming a number for the cap as a fact \u2014 no tool result gives one \u2014 I am objecting that the basis declares MOSAIC-LSA while the state contains no mass-cap check and the design is far above any plausible one. The chief engineer must either add and close a mass-cap check or re-scope the basis (Part 23/normal).\n\n**Concerns, thin margins.** (1) Landing over 15 m sits at exactly 500.0 m against a 500 m limit in the baseline \u2014 zero margin, and the value looks clipped at the limit rather than computed. Addressed by CR0023. (2) `assumptions.takeoff_factor` = 1.5 is an empirical correction with MTOM elasticity +0.335 and ROC elasticity +2.82 \u2014 the take-off and climb margins are as much a function of that assumption as of the design. (3) Stability: no CG is modelled at all, so the aft-CG limit of 0.4228 MAC (from static_margin_min = 0.10) is an unused constraint; the 430.5 kg pack (34.2% of MTOM) location is unverified against it, and the fuselage_np_shift / tail_efficiency inputs are ledger placeholders. That is a certification-relevant hole but it is not a result that \"could not be certified\" \u2014 the volume coefficients (C_ht 0.7, C_vt 0.04) are conventional. (4) `pack_wh_kg` = 300 Wh/kg at pack level drives everything (MTOM elasticity \u22120.81, battery-mass \u22121.57; closure reports battery_driver = \"energy\", 430.5 kg energy need vs 304.1 kg power/C-rate need) and is inconsistent with the same ledger's regression_pack_wh_kg = 170. Research ticket on it was already open, so I did not duplicate it.\n\n**Change requests raised (2 of 3 allowed).**\n- **CR0023 (improvement)** `wing_loading_kgm2 = 70`: the baseline is driven to 89.36 kg/m\u00b2 by the landing constraint with its check pinned at the limit, and the sweep shows a larger wing is better on the objective too \u2014 MTOM 1260.3 \u2192 1212.4 kg (+3.80%), L/D_max 16.56 \u2192 17.61, take-off 487.8 \u2192 481.6 m, ROC still 3.94 m/s, EOL range still exactly 200 km. Kernel confirms feasible_after with no failed checks. I deliberately did not go to 60 kg/m\u00b2, where continuous ROC falls to 3.25 m/s.\n- **CR0024 (credibility)** narrow `t_c` \u2264 0.16 and `taper` \u2265 0.6: closes the documented gaps that the kernel gives thick wings a structural-mass credit with little or no drag/max-lift penalty and does not model tip stall. Runs to the bounds cost only ~0.1\u20130.2% MTOM (t_c 0.15 \u2192 0.20 gives 1260.34 \u2192 1259.07; taper 0.5 \u2192 0.3 gives 1260.34 \u2192 1257.51), so the narrowing is nearly free \u2014 effect \u22120.006% MTOM, feasible, no failed checks. I left `aspect_ratio` at its 5\u201320 bounds: the sweep shows a genuine interior optimum (8.33 \u2192 12 gives 1225.0; \u2192 16 gives 1236.4; \u2192 20 gives 1273.6) with the class-II `raymer_calibrated` weight method, so it is meaningfully optimised and needs no guard.\n\n**Budget lines:** none declared in the state (`budgets` empty). I held to the \u22643 change-request limit (2 raised), \u22641 blocker finding (1 raised), and I have stated no number that did not come from a tool result \u2014 the only figure I quote from outside the tools is the ~989 kg/600 kg category weight, which I flag explicitly as unverified by the kernel and which is why it is a question for the chief engineer rather than a computed failure.",
+        "budget_status": "No budget lines are defined in the baseline state (budgets is empty), so nothing is consumed or exceeded. Tool-use limits self-imposed by the review were met: 2 of 3 change requests raised, 1 blocker finding, 1 research ticket attempted (already open for that entry), and every number reported came from a kernel tool result.",
+        "change_requests": [
+         "CR0023",
+         "CR0024"
+        ],
+        "findings": [
+         "F0018"
+        ],
+        "ok": true,
+        "run_id": "Ad22c5c5b6715",
+        "turns": 8
+       }
+      ],
+      "checker": {
+       "role": "checker",
+       "ok": false,
+       "error": "checker agent did not finish: no valid submit_review within 14 turns (transcript /Users/malleshb/aircraftdesign/DesignTeam/data/projects/four_seat_200km/agents/Ae3531d660a0e.json)"
+      },
+      "decisions": [
+       {
+        "change_request": "CR0017",
+        "proposer": "propulsion_energy",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "aspect_ratio": [
+           6,
+           11
+          ],
+          "t_c": [
+           0.08,
+           0.16
+          ],
+          "taper": [
+           0.45,
+           1
+          ]
+         }
+        },
+        "status": "rejected",
+        "reason": "a credibility change needs the checker's endorsement",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0018",
+        "proposer": "structures_weights",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "t_c": [
+           0.1,
+           0.18
+          ],
+          "taper": [
+           0.45,
+           0.85
+          ]
+         }
+        },
+        "status": "rejected",
+        "reason": "a credibility change needs the checker's endorsement",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0019",
+        "proposer": "structures_weights",
+        "kind": "credibility",
+        "changes": {
+         "assumptions": {
+          "assumptions.battery_install_frac": 0.06
+         }
+        },
+        "status": "rejected",
+        "reason": "a credibility change needs the checker's endorsement",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0020",
+        "proposer": "propulsion_energy",
+        "kind": "credibility",
+        "changes": {
+         "assumptions": {
+          "assumptions.battery_install_frac": 0.08
+         }
+        },
+        "status": "rejected",
+        "reason": "a credibility change needs the checker's endorsement",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0021",
+        "proposer": "aerodynamics",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "t_c": [
+           0.12,
+           0.16
+          ],
+          "taper": [
+           0.45,
+           1.0
+          ],
+          "aspect_ratio": [
+           6,
+           16
+          ]
+         }
+        },
+        "status": "rejected",
+        "reason": "a credibility change needs the checker's endorsement",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0024",
+        "proposer": "certification",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "t_c": [
+           0.08,
+           0.16
+          ],
+          "taper": [
+           0.6,
+           1
+          ]
+         }
+        },
+        "status": "rejected",
+        "reason": "a credibility change needs the checker's endorsement",
+        "gain_pct": -0.005758683223337963
+       },
+       {
+        "change_request": "CR0027",
+        "proposer": "requirements_operations",
+        "kind": "credibility",
+        "changes": {
+         "bounds": {
+          "t_c": [
+           0.12,
+           0.16
+          ],
+          "taper": [
+           0.45,
+           0.85
+          ]
+         }
+        },
+        "status": "rejected",
+        "reason": "a credibility change needs the checker's endorsement",
+        "gain_pct": -0.0
+       },
+       {
+        "change_request": "CR0028",
+        "proposer": "flight_mechanics",
+        "kind": "credibility",
+        "changes": {
+         "variables": {
+          "taper": 0.7
+         },
+         "bounds": {
+          "t_c": [
+           0.09,
+           0.16
+          ],
+          "taper": [
+           0.6,
+           0.95
+          ]
+         }
+        },
+        "status": "rejected",
+        "reason": "a credibility change needs the checker's endorsement",
+        "gain_pct": -0.011517287103028948
+       },
+       {
+        "change_request": "CR0023",
+        "proposer": "certification",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "wing_loading_kgm2": 70
+         }
+        },
+        "status": "accepted",
+        "reason": "gain 3.80% with all checks passing",
+        "gain_pct": 3.802396271408009
+       },
+       {
+        "change_request": "CR0016",
+        "proposer": "structures_weights",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "aspect_ratio": 12
+         }
+        },
+        "status": "accepted",
+        "reason": "gain 0.83% with all checks passing",
+        "gain_pct": 2.800064366112917
+       },
+       {
+        "change_request": "CR0022",
+        "proposer": "aerodynamics",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "aspect_ratio": 12
+         }
+        },
+        "status": "rejected",
+        "reason": "gain -0.00% after earlier accepted changes is below the 0.1% threshold",
+        "gain_pct": 2.800064366112917
+       },
+       {
+        "change_request": "CR0026",
+        "proposer": "flight_mechanics",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "aspect_ratio": 12
+         }
+        },
+        "status": "rejected",
+        "reason": "gain -0.00% after earlier accepted changes is below the 0.1% threshold",
+        "gain_pct": 2.800064366112917
+       },
+       {
+        "change_request": "CR0025",
+        "proposer": "requirements_operations",
+        "kind": "improvement",
+        "changes": {
+         "variables": {
+          "wing_loading_kgm2": 80
+         },
+         "bounds": {
+          "wing_loading_kgm2": [
+           70,
+           89
+          ]
+         }
+        },
+        "status": "rejected",
+        "reason": "gain -0.24% after earlier accepted changes is below the 0.1% threshold",
+        "gain_pct": 2.5175643726151273
+       }
+      ],
+      "state_after_board": "S7f32eaf47bffaa9e",
+      "optimiser": {
+       "improved": true,
+       "at_bounds": [
+        "taper",
+        "t_c"
+       ],
+       "values": {
+        "aspect_ratio": 11.169395000000002,
+        "taper": 0.3,
+        "t_c": 0.2
+       }
+      },
+      "new_baseline": "Sd809c8c7dbb6f4e1",
+      "metric_after": 1192.355245,
+      "feasible_after": true,
+      "failed_after": [],
+      "blockers": [
+       {
+        "id": "F0018",
+        "raised_by": "certification",
+        "text": "Category mass cap is not verified at all, and the baseline appears to exceed it. The declared certification basis is \"MOSAIC-LSA\", and the kernel does enforce three of its provisions (Seats within MOSAIC-LSA = 4/4, Stall speed V_S0 = 51.99 vs 61.0 KCAS, V_H = 165.6 vs 250 KCAS) - but there is no check on maximum certifying mass anywhere in the check list, so the mass line never closes against the category. The computed baseline MTOM is 1260.34 kg, and even after my proposed wing-loading change (CR0023) it is 1212.42 kg. The light-sport category maximum weight in the MOSAIC/ASTM F2245 basis is of the order of 989 kg (2,180 lb) for a single-engine airplane - the legacy figure was 600 kg - so this design is roughly 20-25% above any plausible LSA mass cap, and no tool result supports a claim that it is inside one. Battery alone is 430.5 kg (34.2% of MTOM) because range_eol is closed at exactly 200 km with 129.2 kWh at pack_wh_kg = 300. Until the category mass cap is either added to the checks and closed, or the chief engineer re-scopes this to a Part 23 / normal-category basis (which would be a different certification basis than the one in requirements), I cannot let a baseline that declares MOSAIC-LSA compliance pass a gate. Note the objective is min MTOM, so this is exactly the line the optimiser will silently cross: nothing in the state punishes a heavier aircraft except the stall/V_H/seat checks."
+       }
+      ],
+      "findings": [
+       {
+        "id": "F0017",
+        "raised_by": "structures_weights",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "CR0019 (battery_install_frac 0 -> 0.06) returned a computed effect of exactly zero on summary.mtom_kg (1260.340206 before and after), and mass_kg.battery_installation stays at 0.0. The assumption appears inert in the raymer_calibrated weight method, so the missing pack installation structure cannot be closed by a ledger value \u2014 it is a modelling gap, not a design choice. As a result the battery line (430.5 kg, 34.2 % of MTOM) is the only mass item in the breakdown with no installation penalty, and the pack tray / containment / thermal / HV-interconnect mass is currently being absorbed invisibly into the systems calibration factor k_sys = 0.4576 (raw 98.3 kg scaled to ref_systems_kg = 45.0), which is why that factor looks so aggressive. Recommend the kernel owner either wire battery_install_frac into the build-up or treat ref_systems_kg = 45.0 as unvalidated for an aircraft of this pack mass."
+       },
+       {
+        "id": "F0018",
+        "raised_by": "certification",
+        "severity": "blocker",
+        "subject": "baseline",
+        "text": "Category mass cap is not verified at all, and the baseline appears to exceed it. The declared certification basis is \"MOSAIC-LSA\", and the kernel does enforce three of its provisions (Seats within MOSAIC-LSA = 4/4, Stall speed V_S0 = 51.99 vs 61.0 KCAS, V_H = 165.6 vs 250 KCAS) - but there is no check on maximum certifying mass anywhere in the check list, so the mass line never closes against the category. The computed baseline MTOM is 1260.34 kg, and even after my proposed wing-loading change (CR0023) it is 1212.42 kg. The light-sport category maximum weight in the MOSAIC/ASTM F2245 basis is of the order of 989 kg (2,180 lb) for a single-engine airplane - the legacy figure was 600 kg - so this design is roughly 20-25% above any plausible LSA mass cap, and no tool result supports a claim that it is inside one. Battery alone is 430.5 kg (34.2% of MTOM) because range_eol is closed at exactly 200 km with 129.2 kWh at pack_wh_kg = 300. Until the category mass cap is either added to the checks and closed, or the chief engineer re-scopes this to a Part 23 / normal-category basis (which would be a different certification basis than the one in requirements), I cannot let a baseline that declares MOSAIC-LSA compliance pass a gate. Note the objective is min MTOM, so this is exactly the line the optimiser will silently cross: nothing in the state punishes a heavier aircraft except the stall/V_H/seat checks."
+       },
+       {
+        "id": "F0019",
+        "raised_by": "requirements_operations",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "The 1.5 h endurance requirement (requirements.target_endurance_h) is not represented in the kernel's check list - the only energy check is \"Cruise energy left after overhead and reserve\" against the 200 km range. On the baseline numbers it is missed: endurance_vmp_eol_h = 1.265 h vs 1.5 h required (BOL 1.757 h). The design therefore satisfies range at end of life by construction (range_cruise_eol_km = 200.0 exactly, battery_driver = \"energy\") while an operator who needs 1.5 h of endurance at EOL does not get it. Either the endurance requirement should be added to the checked set, or the chief engineer should confirm that 200 km range at EOL is the governing mission and 1.5 h is only a BOL statement. I cannot change the requirement myself."
+       },
+       {
+        "id": "F0020",
+        "raised_by": "requirements_operations",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "Category compliance gap the kernel does not check: the requirements list category \"MOSAIC-LSA\" but there is no maximum takeoff mass in the requirements or in the check list (the only mass ceiling is the mtom_kg solver bound of 3000 kg). The baseline closes at MTOM 1260.3 kg (~2780 lb), and the battery pack alone is 430.5 kg = 34.2% of MTOM. If the MOSAIC light-sport weight ceiling applies below that figure, the baseline is over the line at EOL weight and the objective (min MTOM) is fighting a limit nobody is checking. The accepted-direction change CR0025 lands at 1228.6 kg, which is under 2750 lb / 1247 kg, so the recommendation holds either way - but the chief engineer should state the applicable MTOM ceiling explicitly so it becomes a constraint rather than something I infer."
+       },
+       {
+        "id": "F0021",
+        "raised_by": "flight_mechanics",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "variables.oew_override_kg is an unchecked exploit path. Sweeping it (C00312) shows status \"ok\" with all checks passing at 50 kg: MTOM 706.6 kg, oew_excl_battery 50.0 kg vs the calibrated build-up of 469.8 kg for a 4-seat LSA. V_S0 reads 51.99 KCAS unchanged because wing loading is re-solved from the landing constraint, so no performance check flags the fictitious empty weight. The bounds (0-3000, lo<hi required) cannot be closed at the 0 sentinel, so the numeric optimiser minimising MTOM will run it to the low end. Recommend the board add a plausibility gate (override must be >= some fraction of the computed build-up, or the override be ignored when it is below the calibrated OEW) rather than rely on bounds. I could not express this as a credibility change request because bounds require 0 <= lo < hi."
+       },
+       {
+        "id": "F0022",
+        "raised_by": "flight_mechanics",
+        "severity": "concern",
+        "subject": "baseline",
+        "text": "Distance margins are near zero by construction, not by design. Landing 15 m = 500.0 m against a 500 m limit (wing_loading_driver = landing, so S is solved to make this exactly bind), and take-off 15 m = 487.8 m against 500 m (2.5 % margin, power_driver = takeoff). Both are therefore fully owned by two unverified empirical assumptions: assumptions.takeoff_factor = 1.5 (MTOM elasticity +0.34, ROC elasticity +2.8) and assumptions.cl_max_land = 2.0 (MTOM elasticity +0.31; sweep C0249: 1.8 -> 1229.7 kg, 2.2 -> 1310.9 kg). The kernel applies no thickness, taper, Reynolds or flap-span penalty to cl_max_land. Research ticket T0007 raised on takeoff_factor; a ticket on cl_max_land already exists (T0006). Until those are settled the baseline's MTOM should be read as good to roughly +/-5 %, consistent with the kernel's stated 25 % absolute-range caution."
+       }
+      ]
+     }
+    ],
+    "converged": false,
+    "metric": 1192.355245,
+    "feasible": true,
+    "failed_checks": [],
+    "summary": {
+     "mtom_kg": 1192.355245,
+     "oew_excl_battery_kg": 470.344531,
+     "payload_kg": 360.0,
+     "battery_kg": 362.010404,
+     "battery_kwh": 108.603121,
+     "battery_mass_frac": 0.30361,
+     "empty_frac_incl_battery": 0.698076,
+     "wing_area_m2": 17.033646,
+     "span_m": 13.793314,
+     "aspect_ratio": 11.169395,
+     "wing_loading_kgm2": 70.0,
+     "installed_power_kw": 107.224424,
+     "power_loading_wkg": 89.926576,
+     "cd0": 0.017324,
+     "oswald_e": 0.726674,
+     "ld_max": 19.1824,
+     "range_cruise_km": 268.493496,
+     "range_cruise_eol_km": 200.0,
+     "endurance_vmp_h": 2.205785,
+     "vs0_kcas": 46.015411,
+     "takeoff_15m_m": 482.243523,
+     "roc_sl_cont_ms": 4.08451
+    },
+    "status": "ok",
+    "variables": {
+     "aspect_ratio": {
+      "hi": 20,
+      "lo": 5,
+      "value": 11.169395000000002
+     },
+     "t_c": {
+      "hi": 0.2,
+      "lo": 0.08,
+      "value": 0.2
+     },
+     "taper": {
+      "hi": 1.0,
+      "lo": 0.3,
+      "value": 0.3
+     }
+    },
+    "open_blockers": [
+     {
+      "id": "F0018",
+      "raised_by": "certification",
+      "text": "Category mass cap is not verified at all, and the baseline appears to exceed it. The declared certification basis is \"MOSAIC-LSA\", and the kernel does enforce three of its provisions (Seats within MOSAIC-LSA = 4/4, Stall speed V_S0 = 51.99 vs 61.0 KCAS, V_H = 165.6 vs 250 KCAS) - but there is no check on maximum certifying mass anywhere in the check list, so the mass line never closes against the category. The computed baseline MTOM is 1260.34 kg, and even after my proposed wing-loading change (CR0023) it is 1212.42 kg. The light-sport category maximum weight in the MOSAIC/ASTM F2245 basis is of the order of 989 kg (2,180 lb) for a single-engine airplane - the legacy figure was 600 kg - so this design is roughly 20-25% above any plausible LSA mass cap, and no tool result supports a claim that it is inside one. Battery alone is 430.5 kg (34.2% of MTOM) because range_eol is closed at exactly 200 km with 129.2 kWh at pack_wh_kg = 300. Until the category mass cap is either added to the checks and closed, or the chief engineer re-scopes this to a Part 23 / normal-category basis (which would be a different certification basis than the one in requirements), I cannot let a baseline that declares MOSAIC-LSA compliance pass a gate. Note the objective is min MTOM, so this is exactly the line the optimiser will silently cross: nothing in the state punishes a heavier aircraft except the stall/V_H/seat checks."
+     }
+    ],
+    "usage": {
+     "input_tokens": 1308210,
+     "output_tokens": 202427,
+     "cost": 0.139508382,
+     "agent_runs": 6
+    },
+    "gate_ready": false,
+    "date": "2026-11-16"
+   },
+   "risk": {
+    "open_blockers": 1,
+    "concerns": 5,
+    "variables_on_bounds": 2,
+    "score": 19
+   }
+  }
+ ],
+ "recommended": "retractable gear",
+ "gates": {
+  "G0": "requirements as given in the brief; awaiting human approval",
+  "G1": "recommended concept: retractable gear; awaiting human choice",
+  "G2": "awaiting human sign-off; open blocker findings must be answered first"
+ }
+}
