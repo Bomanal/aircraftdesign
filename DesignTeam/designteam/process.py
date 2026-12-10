@@ -221,10 +221,10 @@ def design_loop(data_dir, start_state_id, client=None, max_loops=2, roles=DISCIP
                 p_var = st_ab["variables"]["installed_power_kw"]
                 if p_var["value"] == 0:
                     p_now = float(ev_ab["summary"]["installed_power_kw"])
-                    p_lo = max(p_var["lo"] or 0.0, round(0.95 * p_now, 1))
+                    p_lo = max(p_var["lo"] or 30.0, round(0.65 * p_now, 1))
                     p_hi = min(p_var["hi"] or 500.0, round(1.55 * p_now, 1))
                     if p_lo < p_hi:
-                        unlock_vars["installed_power_kw"] = round(min(p_hi, 1.15 * p_now), 1)
+                        unlock_vars["installed_power_kw"] = round(min(p_hi, 1.05 * p_now), 1)
                         unlock_bounds["installed_power_kw"] = [p_lo, p_hi]
                         active_opt_vars.append("installed_power_kw")
                 elif "installed_power_kw" not in active_opt_vars and (p_var["hi"] - p_var["lo"]) > 2.0:
@@ -232,8 +232,8 @@ def design_loop(data_dir, start_state_id, client=None, max_loops=2, roles=DISCIP
 
             ld_m = float((ev_ab.get("performance") or {}).get("landing_15m_m", 0.0))
             ld_lim = float((ev_ab.get("requirements") or {}).get("s_ld50_max_m", 1e9))
-            need_ld = (m_cfg.get("landing_pct", 0) > 0 or m_cfg.get("vs0_pct", 0) > 0) and (
-                (not f_ab and any(("Landing distance" in x or "Stall speed" in x) for x in failed_ab))
+            need_ld = (m_cfg.get("landing_pct", 0) > 0 or m_cfg.get("vs0_pct", 0) > 0 or not f_ab) and (
+                (not f_ab and any(("Landing distance" in x or "Stall speed" in x or "vs1" in x.lower() or "vs0" in x.lower()) for x in failed_ab))
                 or (ld_lim > 0 and m_cfg.get("landing_pct", 0) > 0
                     and ld_m > ld_lim * (1.0 - (m_cfg["landing_pct"] + 2.0) / 100.0))
             )
@@ -241,10 +241,10 @@ def design_loop(data_dir, start_state_id, client=None, max_loops=2, roles=DISCIP
                 ws_var = st_ab["variables"]["wing_loading_kgm2"]
                 if ws_var["value"] == 0:
                     ws_now = float(ev_ab["summary"]["wing_loading_kgm2"])
-                    ws_lo = max(ws_var["lo"] or 25.0, round(0.70 * ws_now, 1))
+                    ws_lo = max(ws_var["lo"] or 45.0, 45.0)
                     ws_hi = min(ws_var["hi"] or 180.0, round(1.02 * ws_now, 1))
                     if ws_lo < ws_hi:
-                        unlock_vars["wing_loading_kgm2"] = round(max(ws_lo, 0.88 * ws_now), 1)
+                        unlock_vars["wing_loading_kgm2"] = round(max(ws_lo, min(82.0, 0.85 * ws_now)), 1)
                         unlock_bounds["wing_loading_kgm2"] = [ws_lo, ws_hi]
                         active_opt_vars.append("wing_loading_kgm2")
                 elif "wing_loading_kgm2" not in active_opt_vars and (ws_var["hi"] - ws_var["lo"]) > 1.0:
@@ -278,9 +278,19 @@ def design_loop(data_dir, start_state_id, client=None, max_loops=2, roles=DISCIP
         targets = budget_actuals(ev)
         if new != baseline:
             new = api.derive_state(new, note=f"baseline after loop {n}", next_loop=True)["output"]["state_id"]
+        stalled = (new == baseline and not accepted)
         baseline = new
-        if not accepted and change < tol_pct and f1:
+        # Converged if feasible with < tol_pct MTOM change and either 0 accepted CRs or only zero-cost bound narrowings
+        bounds_only = bool(accepted) and all(
+            not (d.get("changes") or {}).get("variables")
+            and not (d.get("changes") or {}).get("architecture")
+            and not (d.get("changes") or {}).get("assumptions")
+            for d in accepted
+        )
+        if (not accepted or (n >= 2 and bounds_only)) and change < tol_pct and f1:
             converged = True
+            break
+        if stalled:
             break
     final = api.evaluate(baseline)["output"]
     mf, ff, _, failedf = assess(final, obj)
@@ -303,25 +313,30 @@ DEFAULT_CONCEPTS = (dict(name="retractable gear", architecture={"gear": "retract
 
 
 def generate_concept_matrix(include_fixed=True):
-    """ConceptMatrixGenerator: orthogonal electric-aircraft topologies spanning gear, wing mounting,
-    battery integration (fixed bay vs quick-swap), and high-aspect-ratio cruiser planform."""
+    """ConceptMatrixGenerator: orthogonal electric-aircraft topologies using valid hs1_weights structure_config keys
+    spanning gear, propulsion layout (nose tractor vs DEP), tail type, and battery bay architecture."""
     concepts = [
-        dict(name="retractable low-wing fixed-pack",
+        dict(name="retractable nose-tractor fixed-pack",
              architecture={"gear": "retractable",
-                           "weights_selection": {"wing_mount": "low", "battery_mount": "fixed_bay", "propulsion": "tractor"}}),
-        dict(name="retractable high-wing quick-swap",
+                           "weights_selection": {"dep.layout": "nose_1", "tail.type": "conventional",
+                                                 "bays.count": "1", "bays.cutout_area_m2": 0.0}}),
+        dict(name="retractable nose-tractor quick-swap",
              architecture={"gear": "retractable",
-                           "weights_selection": {"wing_mount": "high", "battery_mount": "quick_swap", "propulsion": "tractor"}}),
-        dict(name="retractable high-AR cruiser",
+                           "weights_selection": {"dep.layout": "nose_1", "tail.type": "t_tail",
+                                                 "bays.count": "2", "bays.split": "forward",
+                                                 "bays.cutout_area_m2": 0.6}}),
+        dict(name="retractable DEP high-AR cruiser",
              architecture={"gear": "retractable",
-                           "weights_selection": {"wing_mount": "low", "battery_mount": "fixed_bay", "propulsion": "tractor"}},
+                           "weights_selection": {"dep.layout": "hs1_3", "tail.type": "t_tail",
+                                                 "bays.count": "2", "bays.split": "forward"}},
              variables={"aspect_ratio": 12.5}, bounds={"aspect_ratio": [10.0, 15.0]}),
     ]
     if include_fixed:
         concepts.append(dict(
-            name="fixed gear high-wing trainer",
+            name="fixed gear nose-tractor trainer",
             architecture={"gear": "fixed",
-                          "weights_selection": {"wing_mount": "high", "battery_mount": "quick_swap", "propulsion": "tractor"}},
+                          "weights_selection": {"dep.layout": "nose_1", "tail.type": "conventional",
+                                                "bays.count": "2", "bays.split": "forward"}},
         ))
     return tuple(concepts)
 

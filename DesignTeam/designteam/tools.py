@@ -96,7 +96,7 @@ class ToolAPI:
         t0 = time.time()
         try:
             out = fn()
-        except (LedgerError, StateError, ValueError, KeyError, RuntimeError) as exc:   # ObjectiveError is a ValueError
+        except (LedgerError, StateError, ValueError, KeyError, RuntimeError, ArithmeticError) as exc:   # ObjectiveError is a ValueError
             self.log.record(tool, sid, args, seed, commit, self.role, self.agent, error=f"{type(exc).__name__}: {exc}",
                             runtime_s=time.time() - t0, what_if=what_if)
             raise ToolError(f"{tool}: {exc}") from exc
@@ -145,9 +145,12 @@ class ToolAPI:
         def run():
             rows = []
             for v in values:
-                d, _ = self._inputs(state_id, allow_proposed=what_if, overrides={path: v})
-                res = self._results(d)
-                rows.append(dict(value=v, status=res["status"], **{k: res["summary"].get(k) for k in outputs}))
+                try:
+                    d, _ = self._inputs(state_id, allow_proposed=what_if, overrides={path: v})
+                    res = self._results(d)
+                    rows.append(dict(value=v, status=res["status"], **{k: res["summary"].get(k) for k in outputs}))
+                except (ValueError, ArithmeticError) as exc:
+                    rows.append(dict(value=v, status="error", error=f"{type(exc).__name__}: {exc}"))
             return dict(path=path, rows=rows)
         return self._call("sweep", state_id, dict(path=path, values=list(values), outputs=list(outputs)), run,
                           what_if=what_if)
